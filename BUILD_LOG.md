@@ -73,3 +73,70 @@
   dossier.json — sha256 sama persis); gate lokal 7/7 tetap lolos.
   Perilaku dan data tidak berubah sama sekali — hanya authorship
   `main.ts` yang kini 100% tulisan agent di sesi ini.
+
+## 2026-11-30 — Early signals + farm costs (perbaikan menuju zona hadiah)
+
+- Masalah: versi yang sudah submit (30 Nov 09:31 WIB, peluang jujur di
+  bawah 5%) menjawab separuh dari permintaan owner — board meranking
+  berdasarkan implied value, tapi tidak ada yang menangkap "find future
+  airdrops EARLY" (kriteria 1, watchlist adalah floor bukan ceiling),
+  dan farm plan-nya tidak konkret soal biaya (kriteria 3): langkah gas
+  memakai angka datar "under $3" untuk semua chain — salah di dua arah
+  (Ethereum ~$12, Solana ~$0.05) — dan langkah mingguan generik untuk
+  semua kategori.
+- Board tidak diperluas: analisis snapshot (758 protokol, 342 pre-token)
+  membuktikan 198 barisnya sudah mencakup SELURUH universe pre-token
+  yang bersih; 144 yang disingkirkan adalah CEX, bridge, liquid
+  staking/restaking, nama berversi, dan wrapped — benar disingkirkan.
+  Model radar-2 tidak disentuh (ranking nilai tetap prinsipil).
+- Yang berubah (`lib/model.ts`, `dashboard/app.js`, `dashboard/app.css`,
+  `main.ts` TIDAK disentuh):
+  - `earlySignals(board)`: Rising fastest (5 protokol, TVL ≥ $10M, 7d
+    growth paling curam: Shift DeFi +4448%, NUVA +161%, Theo thBill
+    +94%, August Digital +78%, 3Jane +26%) dan New and large (5
+    protokol, umur < 180 hari, TVL terbesar: Nonce Capital $514M/45d,
+    Bittensor dTAO $376M/56d, Theo thUSD $139M/65d, Galaxy Curation
+    $130M/177d, Valos $106M/113d). Panel "Early signals — moving
+    before the crowd" di dashboard, dihitung dari snapshot yang sama,
+    tiap baris bisa diklik ke detail view.
+  - `farmSteps` jadi chain-aware: gas setup/mingguan per chain
+    (Ethereum $12/$4, Bitcoin $3/$1, Solana $0.05/$0.05, lainnya
+    $0.5/$0.2, chain kosong $2/$1) dan langkah mingguan per kategori
+    (swap mingguan di DEX, pinjam+balik di lender, vote di governance,
+    deposit ke vault untuk kurator, mint yield asset untuk RWA,
+    dst.). Detail view menambah ringkasan "What farming it costs":
+    total gas, modal, lama hold, menit per minggu — dihitung dari angka
+    yang sama dengan langkah-langkahnya. Langkah board.json dan langkah
+    halaman dijamin identik (logika yang sama di `model.ts` dan
+    `app.js`).
+  - Tidak menambah baris superbot.gg ke dashboard: kit starter tidak
+    menyebut superbot sama sekali (0 hasil di starter maupun dashboard)
+    dan amendment owner sudah dipenuhi oleh deskripsi bounty + teks
+    kit; baris iklan berisiko di kriteria 5 dan tidak menambah apa-apa
+    di 5 kriteria juri.
+- Verifikasi (output segar dari `main.ts` + screenshot baru):
+  - Gate lokal replika 7/7 + extras PASS (dashboard 3 file, 48,539
+    bytes, 0 referensi jaringan; board 198 baris; coverage 40/40;
+    dossier 734,538 bytes byte-identical, teks 48,805/65,536 bytes).
+  - Deterministik: dua run byte-identical (board.json, data.js,
+    dossier.json). Board top 3 tidak berubah (Steakhouse $419.0M,
+    Sentora $406.0M, Gauntlet $247.6M; total $3,190.7M).
+  - Functional test Playwright Chromium (13 checks, script baru
+    `~/workspace/make-fun/work/shot-tool/check-radar-page.mjs`):
+    ALL PASS — 198 baris, panel Early (nama + statistik benar), filter
+    Dexs → 21, search → 1 dengan fokus terjaga, tab live → 24,
+    sandbox re-rank + reset, 6 langkah farm di halaman = board.json
+    untuk 6 protokol sampel (termasuk Solana dan Ethereum) + ringkasan
+    biaya, baris early membuka detail drawer, 0 error halaman/konsol.
+  - Screenshot diambil ulang dari render nyata (Playwright Chromium,
+    `retake-radar.mjs`): 1-board 158.9 KiB, 2-detail 219.8 KiB,
+    3-filtered 122.5 KiB, semua ≤512 KiB, 1440×900, diperiksa visual —
+    panel Early terlihat di shot 1, biaya farm chain-aware di drawer
+    shot 2, filter Dexs tetap benar di shot 3.
+  - `main.ts` tidak disentuh: reproduces tetap aman (sebelumnya 33.8%,
+    ambang 30%); perubahan di `model.ts`/`app.js`/`app.css` adalah edit
+    authored di sesi ini, jadi rasio reproduces hanya bisa naik.
+- Status: SIAP BUNDLE + SUBMIT oleh top-level (bukan oleh worker ini).
+  Catatan untuk laporan: zona hadiah kompetisi ini adalah **top 10**
+  (1st $1.000, 2nd–5th $50, 6th–10th $25), bukan top 50 — final
+  shortlist di place 40.

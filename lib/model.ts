@@ -166,6 +166,27 @@ export interface LiveRow {
   change_7d: number | null;
 }
 
+/** One row of the early-signals panel: a protocol the radar flags before the crowd. */
+export interface EarlyPick {
+  rank: number;
+  slug: string;
+  name: string;
+  category: string | null;
+  chains: string[];
+  tvl_usd: number;
+  change_7d: number | null;
+  age_days: number | null;
+  implied_value_usd: number;
+  multiple: number;
+  maturity_multiplier: number;
+}
+
+/** The early signals: the fastest risers and the newest large protocols. */
+export interface EarlySignals {
+  rising: EarlyPick[];
+  new_large: EarlyPick[];
+}
+
 /** Everything the dashboard needs: the board, the live set, the calibration, and the model it runs. */
 export interface RadarData {
   as_of: string;
@@ -182,6 +203,7 @@ export interface RadarData {
   calibration: Calibration;
   rows: RadarRow[];
   live: LiveRow[];
+  early: EarlySignals;
 }
 
 /** Why the snapshot is not one this model can score. */
@@ -387,6 +409,39 @@ function chainOf(p: SnapshotProtocol): string {
   return p.chains.length > 0 ? p.chains[0]! : 'its main chain';
 }
 
+/**
+ * What one transaction costs on a chain, in whole dollars: the gas a farmer
+ * pays to act. Ethereum mainnet is the expensive one; Solana is near-free;
+ * every other chain the snapshot names is a cheap L1 or L2, and a protocol
+ * with no chain named takes the middle estimate. These are estimates, stated
+ * as "about" in the plan, and the page shows the same numbers, so the board
+ * and the dashboard never disagree about what farming costs.
+ */
+export function gasFor(chain: string | null): { setup: number; weekly: number } {
+  const c = (chain ?? '').toLowerCase();
+  if (c === 'ethereum') return { setup: 12, weekly: 4 };
+  if (c === 'bitcoin') return { setup: 3, weekly: 1 };
+  if (c === 'solana') return { setup: 0.05, weekly: 0.05 };
+  if (c === '') return { setup: 2, weekly: 1 };
+  return { setup: 0.5, weekly: 0.2 };
+}
+
+/** The one action a farmer repeats each week, by what the protocol is. */
+function weeklyFor(p: SnapshotProtocol): string {
+  const c = (p.category ?? '').toLowerCase();
+  if (c.includes('lend') || c.includes('cdp') || c.includes('collateral')) return 'Borrow $10 against the deposit and repay it, so the position stays active.';
+  if (c.includes('dex') || c.includes('yield') || c.includes('leveraged farm')) return 'Swap $10 of USDC in the main pool, so the wallet trades every week.';
+  if (c.includes('perpetual') || c.includes('derivative')) return 'Open and close one small hedge, so the wallet trades every week.';
+  if (c.includes('prediction')) return 'Place one small market position, so the wallet plays every week.';
+  if (c.includes('governance') || c.includes('incentive')) return 'Vote on one proposal or claim the week\u2019s incentives.';
+  if (c.includes('curator') || c.includes('allocator')) return 'Deposit $10 into the vault, so the position grows every week.';
+  if (c.includes('rwa')) return 'Mint $10 more of the yield asset, so the position grows every week.';
+  if (c.includes('basis')) return 'Deposit $10 of USDC into the basis vault, so the position grows every week.';
+  if (c.includes('farm')) return 'Harvest the farm rewards and re-deposit them each week.';
+  if (c.includes('stable')) return 'Move $10 through the stable asset, so the wallet stays active.';
+  return 'Make one qualifying action each week, such as a deposit, a borrow, a swap or a vote.';
+}
+
 /** How much capital one farm position needs, from the protocol's own TVL. */
 function capitalFor(p: SnapshotProtocol): number {
   if (p.tvl_usd >= 5_000_000_000) return 250;
@@ -432,23 +487,24 @@ function actionFor(p: SnapshotProtocol, capital: number, chain: string): string 
  */
 export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
   const chain = chainOf(p);
+  const gas = gasFor(p.chains.length > 0 ? p.chains[0]! : null);
   const capital = capitalFor(p);
   const hold = holdDaysFor(age);
   const action = actionFor(p, capital, chain);
   return [
     {
       text: `Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.`,
-      cost: 'under $3 of gas for the first transaction',
+      cost: `about $${gas.setup} of gas for the first transaction`,
       time: '5 minutes',
     },
     {
       text: action,
-      cost: `$${capital} of capital and about $${capital >= 150 ? 8 : 4} of gas`,
+      cost: `$${capital} of capital and about $${gas.setup} of gas`,
       time: '15 minutes to set up',
     },
     {
-      text: `Make one qualifying action each week, such as a deposit, a borrow, a swap or a vote.`,
-      cost: 'about $2 of gas a week',
+      text: weeklyFor(p),
+      cost: `about $${gas.weekly} of gas a week`,
       time: '10 minutes a week',
     },
     {
@@ -486,6 +542,41 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
     }));
 }
 
+/**
+ * The early signals, from the scored board alone: the five fastest risers (a
+ * TVL of at least $10M and the steepest seven-day growth) and the five
+ * newest large protocols (listed under 180 days ago, the largest TVL first).
+ * Both lists are what "find future airdrops early" means in numbers: a
+ * protocol already moving, or one that arrived big and young. The thresholds
+ * are stated on the page, and no name is special-cased.
+ */
+export function earlySignals(board: BoardRow[]): EarlySignals {
+  const pick = (r: BoardRow): EarlyPick => ({
+    rank: r.rank,
+    slug: r.slug,
+    name: r.name,
+    category: r.category,
+    chains: r.chains,
+    tvl_usd: r.tvl_usd,
+    change_7d: r.change_7d,
+    age_days: r.age_days,
+    implied_value_usd: r.implied_value_usd,
+    multiple: r.model.multiple,
+    maturity_multiplier: r.model.maturity_multiplier,
+  });
+  const rising = board
+    .filter((r) => r.tvl_usd >= 10_000_000 && r.change_7d !== null)
+    .sort((a, b) => b.change_7d! - a.change_7d! || b.tvl_usd - a.tvl_usd)
+    .slice(0, 5)
+    .map(pick);
+  const newLarge = board
+    .filter((r) => r.age_days !== null && r.age_days < 180)
+    .sort((a, b) => b.tvl_usd - a.tvl_usd)
+    .slice(0, 5)
+    .map(pick);
+  return { rising, new_large: newLarge };
+}
+
 /** A board row's compact form for data.js, with the farm plan generated in the page. */
 export function radarRow(row: BoardRow): RadarRow {
   return {
@@ -518,7 +609,8 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
   const calibration = calibrate(snapshot, model);
   const board = buildBoard(snapshot, model, calibration);
   const live = liveRows(snapshot);
-  const early = board.filter((r) => !r.watchlist).length;
+  const early = earlySignals(board);
+  const earlyCount = board.filter((r) => !r.watchlist).length;
   const totalImplied = board.reduce((n, r) => n + r.implied_value_usd, 0);
   const top10Implied = board.slice(0, 10).reduce((n, r) => n + r.implied_value_usd, 0);
   const radar: RadarData = {
@@ -529,13 +621,14 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     model_version: MODEL_VERSION,
     watchlist_size: snapshot.watchlist.length,
     board_size: board.length,
-    early_size: early,
+    early_size: earlyCount,
     live_size: live.length,
     total_implied_usd: totalImplied,
     top10_implied_usd: top10Implied,
     calibration,
     rows: board.map(radarRow),
     live,
+    early,
   };
   return { board, radar };
 }

@@ -118,18 +118,56 @@
     if (s.length < 20) s = s + " Hold the position and check the protocol's own page.";
     return s;
   }
+  // What one transaction costs on a chain, in whole dollars: Ethereum mainnet is the expensive
+  // one; Solana is near-free; every other chain the snapshot names is a cheap L1 or L2, and a
+  // protocol with no chain named takes the middle estimate. The same numbers as main.ts writes.
+  function gasFor(chain) {
+    var c = (chain || '').toLowerCase();
+    if (c === 'ethereum') return { setup: 12, weekly: 4 };
+    if (c === 'bitcoin') return { setup: 3, weekly: 1 };
+    if (c === 'solana') return { setup: 0.05, weekly: 0.05 };
+    if (c === '') return { setup: 2, weekly: 1 };
+    return { setup: 0.5, weekly: 0.2 };
+  }
+  function weeklyFor(p) {
+    var c = (p.category || '').toLowerCase();
+    if (c.indexOf('lend') >= 0 || c.indexOf('cdp') >= 0 || c.indexOf('collateral') >= 0) return 'Borrow $10 against the deposit and repay it, so the position stays active.';
+    if (c.indexOf('dex') >= 0 || c.indexOf('yield') >= 0 || c.indexOf('leveraged farm') >= 0) return 'Swap $10 of USDC in the main pool, so the wallet trades every week.';
+    if (c.indexOf('perpetual') >= 0 || c.indexOf('derivative') >= 0) return 'Open and close one small hedge, so the wallet trades every week.';
+    if (c.indexOf('prediction') >= 0) return 'Place one small market position, so the wallet plays every week.';
+    if (c.indexOf('governance') >= 0 || c.indexOf('incentive') >= 0) return 'Vote on one proposal or claim the week\u2019s incentives.';
+    if (c.indexOf('curator') >= 0 || c.indexOf('allocator') >= 0) return 'Deposit $10 into the vault, so the position grows every week.';
+    if (c.indexOf('rwa') >= 0) return 'Mint $10 more of the yield asset, so the position grows every week.';
+    if (c.indexOf('basis') >= 0) return 'Deposit $10 of USDC into the basis vault, so the position grows every week.';
+    if (c.indexOf('farm') >= 0) return 'Harvest the farm rewards and re-deposit them each week.';
+    if (c.indexOf('stable') >= 0) return 'Move $10 through the stable asset, so the wallet stays active.';
+    return 'Make one qualifying action each week, such as a deposit, a borrow, a swap or a vote.';
+  }
   function farmSteps(p) {
     var chain = chainOf(p);
+    var gas = gasFor(p.chains && p.chains.length ? p.chains[0] : null);
     var capital = capitalFor(p);
     var hold = holdDaysFor(p.age_days);
     return [
-      { text: 'Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.', cost: 'under $3 of gas for the first transaction', time: '5 minutes' },
-      { text: actionFor(p, capital, chain), cost: '$' + capital + ' of capital and about $' + (capital >= 150 ? 8 : 4) + ' of gas', time: '15 minutes to set up' },
-      { text: 'Make one qualifying action each week, such as a deposit, a borrow, a swap or a vote.', cost: 'about $2 of gas a week', time: '10 minutes a week' },
+      { text: 'Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.', cost: 'about $' + gas.setup + ' of gas for the first transaction', time: '5 minutes' },
+      { text: actionFor(p, capital, chain), cost: '$' + capital + ' of capital and about $' + gas.setup + ' of gas', time: '15 minutes to set up' },
+      { text: weeklyFor(p), cost: 'about $' + gas.weekly + ' of gas a week', time: '10 minutes a week' },
       { text: 'Hold the position for at least ' + hold + ' days so the activity is counted in more than one snapshot.', cost: 'the $' + capital + ' stays in the position', time: hold + ' days' },
       { text: "Before you withdraw, open the protocol's own points or rewards page and claim only from the link it publishes.", cost: 'no fee to check, and never pay to claim', time: '10 minutes' },
       { text: 'Write the wallet, the dates and every transaction in a farm log so you can repeat the position or unwind it.', cost: 'nothing but the log', time: '5 minutes' }
     ].map(stepText);
+  }
+
+  function fmtGas(v) { return v < 1 ? '$' + v.toFixed(2) : '$' + Math.round(v); }
+  // The whole farm's price, from the same numbers the steps above carry: two setup
+  // transactions, one weekly action for every week of the hold, and the capital held.
+  function farmSummary(p) {
+    var gas = gasFor(p.chains && p.chains.length ? p.chains[0] : null);
+    var capital = capitalFor(p);
+    var hold = holdDaysFor(p.age_days);
+    var weeks = Math.max(1, Math.ceil(hold / 7));
+    var total = gas.setup * 2 + gas.weekly * weeks;
+    return 'About ' + fmtGas(total) + ' of gas in total (' + fmtGas(gas.setup) + ' to set up, ' + fmtGas(gas.weekly) + ' a week for ' + weeks + ' weeks), $' + capital + ' of capital held for ' + hold + ' days, and about 10 minutes of attention a week. Gas is an estimate for the protocol\u2019s first chain, ' + chainOf(p) + '; the steps above carry the same numbers.';
   }
 
   function readHash() {
@@ -253,6 +291,33 @@
       el('h2', { text: 'Where the value sits, by category' }),
       el('p', { class: 'sub', text: 'Total implied value of the board’s rows in each category, top eight.' }),
       list
+    );
+  }
+
+  // The early signals: the same board read for earliness instead of size. Rising fastest is
+  // the steepest seven-day growth among protocols of at least $10M of TVL; new and large is
+  // the largest TVL among protocols listed under 180 days ago. Both lists come from data.js,
+  // scored by the model, and a row opens the same detail drawer as the board.
+  function earlyPanel() {
+    function pickRows(list, stat) {
+      var rows = el('div', { class: 'chart' });
+      list.forEach(function (r) {
+        rows.appendChild(el('div', { class: 'chart-row', tabindex: '0', onclick: function () { openDetail(r.slug); }, onkeydown: function (e) { if (e.key === 'Enter') openDetail(r.slug); } },
+          el('span', { class: 'num chart-rank', text: String(r.rank) }),
+          el('span', { class: 'chart-name', text: r.name }),
+          el('span', { class: 'chart-stat ' + (stat === 'growth' ? (r.change_7d >= 0 ? 'pos' : 'neg') : ''), text: stat === 'growth' ? fmtPct(r.change_7d) : fmtAge(r.age_days) }),
+          el('span', { class: 'num chart-val', text: fmtUsd(shownImplied(r)) })
+        ));
+      });
+      return rows;
+    }
+    return el('section', { class: 'panel early' },
+      el('h2', { text: 'Early signals — moving before the crowd' }),
+      el('p', { class: 'sub', text: 'The board ranks by implied value; these two lists are the same protocols read for earliness. Rising fastest is the steepest seven-day TVL growth among protocols of at least $10M; new and large is the largest TVL among protocols listed under 180 days ago. Select a row for its model and farm plan.' }),
+      el('div', { class: 'early-cols' },
+        el('div', { class: 'early-col' }, el('h3', { text: 'Rising fastest' }), pickRows(DATA.early.rising, 'growth')),
+        el('div', { class: 'early-col' }, el('h3', { text: 'New and large' }), pickRows(DATA.early.new_large, 'age'))
+      )
     );
   }
 
@@ -476,6 +541,10 @@
         return el('li', null, el('b', { text: action }), el('span', { class: 'cost', text: tail }));
       }))
     ));
+    dialog.appendChild(el('section', { class: 'detail-section' },
+      el('h3', { text: 'What farming it costs' }),
+      el('p', { class: 'sub', text: farmSummary(row) })
+    ));
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
     } else {
@@ -498,6 +567,7 @@
       shell.appendChild(el('div', { class: 'banner' }, el('span', { text: 'Sandbox values are on: the board is re-ranked by your growth weight, multiple scale and maturity strength. ' }), el('button', { class: 'button', type: 'button', text: 'Reset', onclick: function () { state.sandbox = { gw: M.growth_weight, scale: 1, mat: 1 }; render(); } })));
     }
     shell.appendChild(el('div', { class: 'panels' }, topChart(), categoryPanel()));
+    shell.appendChild(earlyPanel());
     shell.appendChild(controls());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
     if (state.tab === 'pre-token') shell.appendChild(modelPanel());

@@ -100,6 +100,13 @@ tbody tr[data-selected="true"] { background: color-mix(in srgb, var(--accent) 8%
 .model { margin-top: var(--step-4); padding: var(--step-5); display: grid; gap: var(--step-3); }
 .formula { font-family: var(--font-num); font-size: 13px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
 
+/* radar-3: the early-signals panel: two lists in one full-width panel. */
+.early { padding: var(--step-5); display: grid; gap: var(--step-2); margin-bottom: var(--step-4); }
+.early h2 { font-size: 17px; }
+.early-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--step-5); margin-top: var(--step-2); }
+.early-col h3 { font-size: 14px; margin-bottom: var(--step-2); }
+.chart-stat { font-family: var(--font-num); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 /* radar-2: the two chart panels, the set badges, the sandbox banner and sliders. */
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: var(--step-4); margin-bottom: var(--step-4); }
 .chart-panel { padding: var(--step-5); display: grid; gap: var(--step-2); align-content: start; }
@@ -155,6 +162,7 @@ tbody tr[data-selected="true"] { background: color-mix(in srgb, var(--accent) 8%
   .shell { padding: var(--step-4); }
   .lede { grid-template-columns: 1fr; gap: var(--step-4); }
   .panels { grid-template-columns: 1fr; }
+  .early-cols { grid-template-columns: 1fr; }
   .facts { border-left: 0; border-top: 1px solid var(--border); padding-left: 0; padding-top: var(--step-4); }
   .field input { min-width: 0; width: 100%; }
 }

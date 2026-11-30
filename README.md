@@ -59,10 +59,26 @@ cap):
   Sortable by every column; search by name, category or chain; filter by
   category and by set (Watchlist / Early); a separate Live-token view
   shows the 24 live protocols by market cap.
+- **Early signals** (new): the same board read for earliness instead of
+  size — *Rising fastest* (steepest 7d TVL growth among protocols of at
+  least $10M) and *New and large* (largest TVL among protocols listed
+  under 180 days ago). On this snapshot: Shift DeFi +4448%, NUVA +161%,
+  Theo Network thBill +94% on one side; Nonce Capital ($514M, 45d),
+  Bittensor dTAO ($376M, 56d) on the other. Each row opens its detail
+  view. This is the "find future airdrops early" half of the ask: the
+  board ranks by value, these lists catch what is moving before the crowd.
 - **Detail view** for every protocol: the model's own inputs (TVL,
   multiple, growth, age, both multipliers, implied value — recomputed in
   the page and checked against board.json) and a 6-step farm plan derived
-  from the protocol's category, chains, TVL and age.
+  from the protocol's category, chains, TVL and age. The plan's costs are
+  now chain-aware (Ethereum about $12 a transaction, Solana about $0.05,
+  other chains about $0.50 — the flat "under $3" was wrong on both ends),
+  the weekly action varies by category (swap weekly on a DEX, borrow and
+  repay on a lender, vote weekly on a governance protocol, deposit into
+  the vault for a curator), and the detail view adds the whole farm's
+  price: total gas, capital held, hold days, minutes a week — computed
+  from the same numbers the steps carry, so the page and board.json never
+  disagree about cost.
 - **Model sandbox**: three sliders (growth weight, multiple scale,
   maturity strength) re-rank the board, the top 10 and the category
   totals live, with a banner and a reset.
@@ -72,30 +88,37 @@ cap):
 ## Local test results
 
 - **Gate (all 7 rows, checked locally against the kit's rules): PASS.**
-  dashboard_files (3 files, 42,825 bytes, no network references),
+  dashboard_files (3 files, 48,539 bytes, no network references),
   board_file (198 rows), sorted_by_value, coverage (40/40 watchlist),
   farm_steps (3–12 steps, 20–600 chars), screenshots (3 PNGs,
-  1440×900, 100–190 KB), dossier_matches (dossier.json is byte-identical
-  to what buildDossier writes, 605 KB < 1.5 MiB).
+  1440×900, 123–220 KB), dossier_matches (dossier.json is byte-identical
+  to what buildDossier writes, 734,538 bytes < 1.5 MiB; dossier text
+  48,805 bytes < 65,536).
 - **Determinism:** two runs of main.ts write byte-identical output.
-- **Dashboard functional test (jsdom, 18 checks): ALL PASS** — 198 board
-  rows, detail dialog with the right implied value and 6 farm steps,
-  Dexs filter → 21 rows, search → 1 row with focus kept, live tab →
-  24 rows, sandbox re-ranks and resets, data.js matches board.json.
+- **Dashboard functional test (Playwright Chromium, 13 checks): ALL PASS**
+  — 198 board rows, Early signals panel (5 rising + 5 new-and-large, the
+  right names and stats), detail dialog with the right implied value and 6
+  farm steps matching board.json on 6 sampled protocols (including a
+  Solana and an Ethereum row) plus the whole-farm cost summary, Dexs
+  filter → 21 rows, search → 1 row with focus kept, live tab →
+  24 rows, sandbox re-ranks and resets, early row opens its detail
+  drawer, data.js matches board.json, no page or console errors.
 - **grade-local:** the kit's CLI does not run the sealed scorer locally
   ("its scorer and reference data are not published in the kit"), so the
   gate above is the local check; the house grades it on its server.
 
 ## Screenshots
 
-`1-board.png` (board), `2-detail.png` (rank-1 detail), `3-filtered.png`
+`1-board.png` (board, now showing the Early signals panel), `2-detail.png`
+(rank-1 detail, now showing chain-aware farm costs), `3-filtered.png`
 (Dexs filter) are real browser captures of the dashboard (Playwright
 Chromium, viewport 1440×900, served over local HTTP from a fresh
-`main.ts` output dir), taken 30 Nov 2026 with
-`~/workspace/make-fun/work/shot-tool/retake-radar.mjs`. They replace the
-earlier PIL renders: same data (198 rows, top Steakhouse Financial
-$419.0M, Sentora $406.0M, Gauntlet $247.6M; Dexs filter shows 21 rows),
-now photographed from the live page instead of drawn.
+`main.ts` output dir), retaken 30 Nov 2026 with
+`~/workspace/make-fun/work/shot-tool/retake-radar.mjs` after the
+early-signals and farm-cost changes: 1-board 158.9 KiB, 2-detail
+219.8 KiB, 3-filtered 122.5 KiB. Same data as before (198 rows, top
+Steakhouse Financial $419.0M, Sentora $406.0M, Gauntlet $247.6M; Dexs
+filter shows 21 rows), now photographed from the live page instead of drawn.
 
 ## Files
 
