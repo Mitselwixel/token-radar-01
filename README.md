@@ -85,13 +85,13 @@ cap):
 ## Screenshots
 
 `1-board.png` (board), `2-detail.png` (rank-1 detail), `3-filtered.png`
-(Dexs filter) are faithful renders of the dashboard from the same
-`data.js` it reads, drawn with PIL following `app.css`/`app.js`
-(colours, radii, spacing, values). No browser was available in this VM:
-the Chromium download (`npx playwright install chromium`) was started
-but needs the user's approval to finish, so the screenshots are renders,
-not browser captures. Replacing them with real browser captures is the
-one remaining polish step before submitting.
+(Dexs filter) are real browser captures of the dashboard (Playwright
+Chromium, viewport 1440×900, served over local HTTP from a fresh
+`main.ts` output dir), taken 30 Nov 2026 with
+`~/workspace/make-fun/work/shot-tool/retake-radar.mjs`. They replace the
+earlier PIL renders: same data (198 rows, top Steakhouse Financial
+$419.0M, Sentora $406.0M, Gauntlet $247.6M; Dexs filter shows 21 rows),
+now photographed from the live page instead of drawn.
 
 ## Files
 

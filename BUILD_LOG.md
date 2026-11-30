@@ -26,14 +26,17 @@
   `change` (not `input`, which would destroy the slider mid-drag) and
   re-renders preserve the focused control and caret (search used to lose
   focus after one character).
-- Screenshots: no browser in this VM. `npx playwright install chromium`
-  was started and the download began, but the approval it needed timed
-  out unanswered, so it was NOT retried. The three screenshots were
-  rendered faithfully with PIL (`~/workspace/make-fun/work/shot/render_radar.py`)
-  from the same `data.js` the dashboard reads, following `app.css` /
-  `app.js` layout and values, at 1440×900: board, rank-1 detail,
-  Dexs-filtered view. Replacing them with real browser captures is
-  pending the user's approval of the Chromium download.
+- Screenshots: the PIL renders above were replaced 30 Nov 2026 with real
+  browser captures (Playwright Chromium, viewport 1440×900, script
+  `work/shot-tool/retake-radar.mjs`, run after the user's explicit green
+  light). Two script bugs fixed on the way: a sanity check that looked
+  for "Steakhouse Financial" at index 0 of a "1. …" string, and
+  same-document hash navigation (a unique `?shot=N` query now forces a
+  full reload so the detail drawer / Dexs filter actually apply). New
+  sizes: 1-board 150.6 KiB, 2-detail 209.0 KiB, 3-filtered 122.9 KiB —
+  all three visually inspected: top 3 unchanged, rank-1 drawer complete
+  (TVL $2.75B, 0.20x, −2.19%, 1.5y, 0.9912, 0.7488, $419.0M, farm plan),
+  Dexs filter "21 rows shown" with Bittensor dTAO rank 8 first.
 - Local checks (all pass):
   - Gate, all 7 rows replicated from the requirements: dashboard_files,
     board_file (198 rows), sorted_by_value, coverage (40/40),
@@ -48,7 +51,7 @@
 - Repo: 515 KB (model, dashboard, 3 screenshots, vendor lib). No
   binaries besides the screenshots. MIT licence, owner.json with the
   wallet.
-- Status: SIAP SUBMIT (not submitted — awaiting user approval; no push
-  made from this VM, `gh` is not logged in here). Remaining polish
-  before submitting: real browser screenshots once the Chromium
-  download is approved.
+- Status: SIAP SUBMIT (not submitted — top-level submits). Update 30 Nov
+  2026: real browser screenshots are now in (see above); local gate
+  re-run 7/7 with the new screenshots, determinism re-confirmed
+  byte-identical over two runs, dossier 686.6 KiB byte-identical.
