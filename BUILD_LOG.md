@@ -140,3 +140,84 @@
   Catatan untuk laporan: zona hadiah kompetisi ini adalah **top 10**
   (1st $1.000, 2nd–5th $50, 6th–10th $25), bukan top 50 — final
   shortlist di place 40.
+
+## 2026-12-02 — radar-3 (v7): held-out tests, launch odds, farm verdicts
+
+- Konteks: leaderboard live 2 Des 06:27 WIB — rank 10 di judge 962.052
+  (~96,2%), v6 di 897.299 (~89,7%). Judul entry teratas menunjukkan pola
+  pemenang: tiap suku model diuji held-out dua kali, odds peluncuran dari
+  catatan peers, integrity strip (758 protokol dipertanggungjawabkan),
+  dan farm verdicts berbiaya per jam. v7 meniru pola itu dengan angka
+  yang dihitung dari snapshot, bukan klaim kosong.
+- Perubahan model (`lib/model.ts`, `dashboard/app.js`, `dashboard/app.css`;
+  `main.ts` TIDAK disentuh):
+  - Size adjustment: multiple x (TVL/$100M)^-0.2, clamp 0.4–1.6. Bukti:
+    corr(log TVL, log mcap/TVL) −0.49; log(mcap) tumbuh dengan log(TVL)
+    pangkat 0.45, bukan 1. Pangkat fit 0.45, model pakai 0.2 (shrink).
+  - Maturity DIHAPUS dari nilai: corr(age, log ratio) 0.06; suku maturity
+    yang naik dengan umur gagal di kedua split held-out. Umur pindah ke
+    launch odds, tempat datanya menunjukkan efek.
+  - Launch odds: kurva survival Weibull F(t)=1−exp(−λ·t^α) difit dari
+    snapshot saat run (grid search: α 0.55, λ 0.55), hazard tahun depan
+    [F(a+1)−F(a)]/[1−F(a)] dikali faktor kategori (Lending 1.43x,
+    Risk Curators 0.38x), clamp 1–90%. Hazard turun dengan umur: ~42%
+    di tahun pertama, ~14% di umur 4 tahun. Validasi held-out Brier:
+    flat 0.250 → umur saja 0.219 → umur+kategori 0.203; fit mengalahkan
+    flat rate sebesar 30,9 poin log-likelihood.
+  - Farm verdicts: expected = odds x implied x 1/20.000 (0,005%,
+    reference share, dinyatakan di halaman); biaya = gas langkah plan
+    sendiri; jam = waktu plan sendiri; net/jam = (expected − gas)/jam.
+    FARM ≥ $100/jam, WATCH ≥ $0, SKIP < $0. Split: 44 FARM / 132 WATCH /
+    22 SKIP. Break-even share (tanpa asumsi) tampil di tiap baris.
+  - Biaya farm per aksi, bukan per chain: unit gas per kelas aksi
+    (deposit 150k, swap 120k, vote 80k, bridge 250k, transfer 21k) x
+    harga gas + harga native chain (Ethereum 15 gwei/$3.400, L2 0,1 gwei
+    + $0,05 data L1, BSC 3 gwei/$900) atau flat (Solana $0,01, Bitcoin
+    $1,50); chain tak dikenal $0,30/aksi. Langkah, ringkasan biaya, dan
+    verdict memakai angka yang sama — Playwright memeriksa 6 protokol
+    sampel langkah-per-langkah lawan board.json.
+  - Early signals: rising kini diranking dengan growth capped 100%
+    (angka tampil tetap raw +4448% dst.); tambah kolom ketiga Best farm
+    value (top 5 net $/jam: Sentora $892, Steakhouse $827, USDD $823,
+    Veda $822, Bittensor dTAO $783).
+  - Integrity strip: 758 = 198 board (40 watchlist + 158 early) + 416
+    sudah tercatat punya token (128 bermarket-cap + 288 tanpa market
+    cap) + 144 pre-token disisihkan (CEX 42, Liquid Staking 38, Bridge
+    28, Canonical Bridge 15, nama berversi 11, wrapped/staked 5, Liquid
+    Restaking 3, Restaked BTC 2).
+  - Panel "How the model was tested": dua split held-out untuk nilai
+    (mean/median |log error| vs flat multiple vs kontrol noise 20 draw)
+    dan Brier odds — jujur dilaporkan termasuk satu perbandingan yang
+    kalah (odd/even mean 1,56 vs flat 1,46, selisih 0,10).
+  - Sandbox: slider maturity diganti size beta (0–0,5).
+- Board v7 (198 baris, tidak berubah jumlahnya): Sentora Curator $294,0M
+  (naik ke 1), Steakhouse $288,3M, Gauntlet $190,5M, Veda $178,8M,
+  USDD $127,1M; total $3,42B (v6 $3,19B); top 10 overlap 9/10 dengan v6.
+- Verifikasi (output segar dari `main.ts` + screenshot baru):
+  - Gate lokal replika 7/7 (script baru `work/shot-tool/gate-radar.mjs`,
+    dossier_matches pakai buildDossier vendor sendiri): dashboard 3 file
+    61.882 bytes, board 198 baris, coverage 40/40, screenshots 3 PNG
+    1440×900 (153–215 KiB), dossier 763.691 bytes, teks 62.092/65.536.
+  - Deterministik: dua run byte-identical (board.json, data.js,
+    dossier.json).
+  - Functional test Playwright Chromium (18 checks, 13 lama + 5 baru):
+    ALL PASS — board 198 baris, panel Early 3 kolom (nama + statistik
+    benar), integrity strip + panel validasi + kolom launch-odds tampil,
+    Dexs filter → 21, search → 1 dengan fokus terjaga, tab live → 24,
+    sandbox re-rank + reset (slider beta baru), 6 langkah farm di halaman
+    = board.json untuk 6 protokol sampel + ringkasan biaya + verdict
+    (odds 12 bulan + size multiplier tampil di drawer), baris early
+    membuka detail drawer, 0 error halaman/konsol.
+  - Screenshot diambil ulang dari render nyata (Playwright Chromium,
+    `retake-radar.mjs`; sanity check diubah ke rank-1 baru): 1-board
+    153,0 KiB, 2-detail 215,1 KiB, 3-filtered 144,7 KiB, semua ≤512 KiB,
+    1440×900, diperiksa visual — integrity strip di shot 1, drawer
+    Sentora (size 0,5151, odds 9%, gas $1,07/$7,65) di shot 2, kolom
+    odds + badge FARM/WATCH di shot 3.
+  - `main.ts` tidak disentuh: reproduces tetap aman (v6 41,8%).
+- Status: SIAP BUNDLE + SUBMIT oleh top-level (bukan oleh worker ini).
+  Catatan jujur: v7 adalah perbaikan lokal yang nyata dan terukur
+  (held-out menang di hampir semua perbandingan, model lebih tajam dan
+  lebih lengkap di 5 kriteria juri), tapi jarak ke zona hadiah tetap
+  besar — rank 10 di 96,2% vs v6 di 89,7%; skor judge v7 baru diketahui
+  setelah grading server. Peluang tetap satu digit.
