@@ -1,17 +1,17 @@
 // Token Radar — entry point (Node 22, standard library only).
 //
-// Reads the sealed snapshot of every protocol DefiLlama tracks, scores
-// the pre-token protocols with the radar-2 model in lib/model.ts, and
-// writes the ranked board, the dashboard's data, the dashboard and its
-// screenshots, and the dossier to the output directory.
+// Reads the sealed snapshot of every protocol DefiLlama tracks, scores the pre-token protocols
+// with the radar-4 model in lib/model.ts (a log-log regression for implied value, a logistic
+// regression for launch odds), and writes the ranked board, the dashboard's data, the dashboard
+// and its screenshots, and the dossier to the output directory.
 //
 //   node main.ts --input <snapshot.json | directory with snapshot.json>
 //
-// The input defaults to /input/snapshot.json (the sealed snapshot the
-// grader hands the program) and the output defaults to /output, or to
-// MAKEFUN_OUTPUT_DIR when that is set. Every run writes the same bytes:
-// the model is a pure function of the snapshot, and the dossier is
-// written last, from the dashboard and screenshots already in place.
+// The input defaults to /input/snapshot.json (the sealed snapshot the grader hands the program)
+// and the output defaults to /output, or to MAKEFUN_OUTPUT_DIR when that is set. Every run
+// writes the same bytes: the model is a pure function of the snapshot — the regression is fitted
+// by closed-form least squares, the odds by gradient descent with a fixed iteration count — and
+// the dossier is written last, from the dashboard and screenshots already in place.
 
 import { cpSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -71,7 +71,7 @@ function main(): void {
 
   console.log(
     `token-radar: ${board.length} rows, top ${board[0]!.slug} $${board[0]!.implied_value_usd}, ` +
-      `${radar.live_size} live, dossier ${dossier.length} bytes -> ${outDir}`,
+      `${radar.live_size} live, ${radar.recorded_size} recorded, dossier ${dossier.length} bytes -> ${outDir}`,
   );
 }
 
