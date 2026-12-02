@@ -1,4 +1,4 @@
-// Token Radar's dashboard (radar-5). It reads window.RADAR (written beside dashboard/ by main.ts)
+// Token Radar's dashboard (radar-6). It reads window.RADAR (written beside dashboard/ by main.ts)
 // and renders the ranked board, a top-10 chart, a category breakdown, a filterable table, a
 // per-protocol detail view with the model's own inputs, its launch-odds curve, its same-size-band
 // peer comparison and its farm verdict, the calibration table the value fit was scored with, the
@@ -444,7 +444,7 @@
     var top10Share = Math.round((DATA.top10_implied_usd / DATA.total_implied_usd) * 100);
     app.innerHTML =
       '<div class="topbar"><span class="brand"><span class="dot"></span>Token Radar</span>' +
-      '<span class="meta">Snapshot ' + esc(DATA.as_of) + ' &middot; ' + esc(DATA.source) + ' &middot; radar-5 model</span></div>' +
+      '<span class="meta">Snapshot ' + esc(DATA.as_of) + ' &middot; ' + esc(DATA.source) + ' &middot; ' + esc(DATA.model_version) + ' model</span></div>' +
       '<div class="lede"><div><h1>' + DATA.watchlist_size + ' watchlist protocols, ranked by implied value</h1>' +
       '<p>The watchlist is the floor: every protocol with at least $50M of TVL and no token on record. ' +
       'The early radar adds ' + DATA.early_size + ' pre-token protocols the watchlist leaves out — above the floor as well as below it — ' +
@@ -491,15 +491,15 @@
       '<p class="sub">The intercept \u03b1 each category\u2019s live peers imply, and the value per TVL dollar it means at $100M of TVL. A category with fewer than ' + M.min_peers + ' live peers borrows the market intercept.</p>' +
       '<div style="overflow-x:auto"><table><thead><tr><th>Category</th><th class="num">Live peers</th><th class="num">\u03b1</th><th class="num">Value / TVL at $100M</th><th>Source</th></tr></thead><tbody>' + calibrationRows() + '</tbody></table></div>' +
       '<h2>How the model was tested</h2>' +
-      '<p>Each model is fitted on one half of the peers and scored on the other, on two splits. The regression (radar-5) beats radar-3\u2019s median-ratio model and the flat multiple on every comparison — but the market is noisy (R\u00b2 ' + VF.r2 + '): a typical prediction is off by a factor of about e<sup>1.1</sup> \u2248 3x. Implied value ranks protocols; it is not a price.</p>' +
-      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-5 mean |log err|</th><th class="num">radar-5 median</th><th class="num">Median-ratio mean</th><th class="num">Median-ratio median</th><th class="num">Flat mean</th><th class="num">Noise mean</th></tr></thead><tbody>' +
+      '<p>Each model is fitted on one half of the peers and scored on the other, on two splits. The regression (radar-6) beats radar-3\u2019s median-ratio model and the flat multiple on every comparison — but the market is noisy (R\u00b2 ' + VF.r2 + '): a typical prediction is off by a factor of about e<sup>1.1</sup> \u2248 3x. Implied value ranks protocols; it is not a price.</p>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-6 mean |log err|</th><th class="num">radar-6 median</th><th class="num">Median-ratio mean</th><th class="num">Median-ratio median</th><th class="num">Flat mean</th><th class="num">Noise mean</th></tr></thead><tbody>' +
       VAL.value_splits.map(function (s) {
         return '<tr><td>' + esc(s.name) + ' (' + s.train + '/' + s.test + ')</td><td class="num">' + s.radar4_mean + '</td><td class="num">' + s.radar4_median + '</td><td class="num">' + s.median_mean + '</td><td class="num">' + s.median_median + '</td><td class="num">' + s.flat_mean + '</td><td class="num">' + s.noise_mean + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<h3>Ranking power — Spearman, held out</h3>' +
       '<p class="sub">Rank correlation between the predicted and the actual market cap on the held-out half (1 is a perfect ranking, 0 is none). The flat multiple ranks by TVL alone, so the gap between the regression and the flat column is what the category intercepts and the growth tilt add.</p>' +
-      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-5</th><th class="num">Median-ratio</th><th class="num">Flat (TVL only)</th><th class="num">Within a TVL band</th></tr></thead><tbody>' + spearmanRows() + '</tbody></table></div>' +
-      '<p>The mean Spearman is ' + VAL.spearman_mean + ', and the within-band mean is ' + VAL.within_band_mean + '. Read honestly: most of the ranking power is the size order — inside one TVL band the model barely reorders protocols. Log age, chain count and 7-day growth were tested as extra value signals and rejected: none of them reorders protocols inside a size band on held-out splits (their correlations with log market-cap-per-TVL are 0.06, 0.02 and 0.06). That is why each detail view compares the protocol with its own size band\u2019s peers instead of claiming the model picks winners among same-size protocols.</p>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-6</th><th class="num">Median-ratio</th><th class="num">Flat (TVL only)</th><th class="num">Within a TVL band</th></tr></thead><tbody>' + spearmanRows() + '</tbody></table></div>' +
+      '<p>The mean Spearman is ' + VAL.spearman_mean + ', and the within-band mean is ' + VAL.within_band_mean + '. Read honestly: most of the ranking power is the size order — inside one TVL band the model barely reorders protocols. Log age, chain count and 7-day growth were tested as extra value signals and rejected: none of them reorders protocols inside a size band on held-out splits (their correlations with log market-cap-per-TVL are 0.06, 0.02 and 0.06). That is why each detail view compares the protocol with its own size band\u2019s peers instead of claiming the model picks winners among same-size protocols. v10 tested the rest of the shelf — pairwise ranking loss, gradient boosting, random forests, ridge on 29 features, robust and winsorized fits, a log-TVL spline, two-way category-by-band medians, rank ensembles and chain dummies — and nothing beats this core on both splits. Two chain pairs looked like wins (Berachain+Monad, Sonic+Plasma) but both collapse once the two to four protocols that identify them are held out, so they were left out. And a Spearman of 0.88 is out of reach on this snapshot: the held-out residuals would have to shrink to about 12% of their present size, which means explaining 99% of the residual variance — no field in the snapshot explains even a fifth of it.</p>' +
       '<p>Launch odds, held-out Brier score (lower is better): a flat launch rate ' + VAL.odds_brier_flat + ', the Weibull curve with category ' + VAL.odds_brier_weibull + ', the logistic curve ' + VAL.odds_brier_logistic + ' (and ' + VAL.odds_brier_logistic_reverse + ' on the reverse split, against the Weibull\u2019s 0.222 there). ' +
       'Correlations with log(market cap / TVL) among the live peers: size ' + VAL.size_corr + ', age ' + VAL.age_corr + ', 7-day growth ' + VAL.growth_corr + '. Size is the only strong one — that is why the regression lets the value per TVL dollar fall with TVL, and why age moved out of the value term and into the odds.</p>' +
       '<h3>Token rate by age, by category — why the odds look the way they do</h3>' +
@@ -605,7 +605,7 @@
       '<tr><td>Launch odds, next 12 months</td><td>' + Math.round(r.launch_odds_12m * 100) + '%</td></tr>' +
       '<tr><td><b>Implied value</b></td><td><b>' + fmtUsd(r.implied_value_usd) + '</b></td></tr>' +
       '</tbody></table>' +
-      '<p class="equation">Model radar-5: implied = e<sup>\u03b1</sup> \u00d7 TVL<sup>\u03b2</sup> \u00d7 (1 + ' + M.growth_weight + ' \u00d7 growth%). ' +
+      '<p class="equation">Model ' + esc(DATA.model_version) + ': implied = e<sup>\u03b1</sup> \u00d7 TVL<sup>\u03b2</sup> \u00d7 (1 + ' + M.growth_weight + ' \u00d7 growth%). ' +
       'The TVL exponent \u03b2 = ' + VF.beta + ' is fitted on ' + VF.peers_used + ' live-token peers; \u03b1 = ' + r.alpha.toFixed(3) +
       ' is this category\u2019s fitted intercept. The page recomputes this row as ' + fmtUsd(recomputed) +
       ', the same number board.json carries. Launch odds, next 12 months, is the logistic curve\u2019s next-year hazard at this protocol\u2019s age. This is an estimate, not a price.</p>' +

@@ -1,4 +1,73 @@
-# Build log — token radar (radar-5)
+# Build log — token radar (radar-6)
+
+## 2026-12-03 — radar-6 (v10): the rest of the shelf, the chain-dummy trap, and the ceiling
+
+- Target (user, 3 Des 06:17 WIB): held-out Spearman ≥ 0.88. NOT reached — and v10
+  measured why it is out of reach instead of claiming a near-miss. Best honest
+  held-out Spearman stays 0.4869 (0.4945 / 0.4792, Brier 0.1881): the fitted core
+  is unchanged, so per the hard submit rule (no submit below 0.88) v10 is NOT
+  submitted. The board, the implied values and the farm plans are byte-identical
+  to v9 except the model version and the dashboard text; gate 7/7 and Playwright
+  re-run clean.
+- What v10 tried (experiments in `~/workspace/make-fun/work/spearman-v10/`,
+  same snapshot, same two splits as v8, plus 20 fresh random 50/50 splits and
+  5-fold CV for every candidate that looked like a win):
+  - Signal scan 2, on the residual of the base fit: every interaction the task
+    named (TVL x age, TVL x growth, TVL x chains, age x growth), chain dummies
+    for the top 15 chains, listing cohort (year, 2021-22, 2024+, unknown),
+    nonlinear growth (|growth|, growth², growth > 25, growth < -10), name
+    words (chain, finance, swap, protocol, fi, dao), multichain flags, TVL
+    band index. NOTHING correlates with the residual above 0.21 Spearman
+    (nameHasChain 0.204, n = 2 protocols — noise from ~45 features tested);
+    all the named interactions sit at 0.00–0.03.
+  - Model families, held-out Spearman (mean of the two splits; base 0.4869,
+    mean |log err| 1.324): pairwise ranking loss 0.375–0.389; gradient
+    boosting 0.07–0.22; random forest 0.25–0.26; ridge on 29 features
+    0.32–0.37; Huber 0.494 / winsorized 5% 0.505 (each loses split 2);
+    log-TVL spline 0.371; two-way category-by-band medians 0.355; rank
+    ensembles 0.36–0.48; per-chain shrunk adjustments 0.43–0.49; OLS +
+    nameChain 0.487 (wash). Gradient-boosted odds: Brier 0.209–0.211
+    forward, against the logistic's 0.1881 — the logistic stays.
+  - THE CHAIN-DUMMY TRAP (the one result v11 must not re-chase): OLS +
+    Berachain + Monad averages 0.5280 (0.5358 / 0.5202, both splits up,
+    LOO 0.4789 vs base 0.4474) and OLS + Sonic + Plasma averages 0.5596
+    (0.5799 / 0.5392, wins 20/20 fresh splits, 5-fold CV 0.5138 vs base
+    0.4596, LOO 0.5188). Both look like real wins — and both are leverage
+    artefacts. The Sonic coefficient (+2.44) and the Plasma coefficient
+    (-2.57) are identified by three protocols: flying-tulip-lend (residual
+    +2.97) and sushiswap (+1.90) are the only Sonic-only peers, and
+    reservoir-protocol (-2.63) is the only Plasma-only peer; the six shared
+    peers net to about -0.13. Excluding those three protocols from the test
+    set, the Sonic+Plasma gain collapses (fixed splits 0.5212 -> 0.5448,
+    fresh splits 0.5187 -> 0.5211, wins 12/20). Berachain+Monad fails the
+    same test: excluding reservoir-protocol and team-finance it LOSES on
+    both fixed splits (0.5293 -> 0.5137) and on fresh splits (0.4983 ->
+    0.4944). A random-pair permutation test also shows the search space is
+    rich enough to produce such pairs by chance (best random pair 0.5596,
+    p95 0.5113). Adopting either pair would swing 5 board rows by ~11x and
+    11 by ~0.08x on the evidence of three protocols. Left out, on purpose,
+    and written down here so v11 does not "discover" them again.
+- THE CEILING (why 0.88 is out of reach): R² 0.213 — the fitted systematic
+  part explains a fifth of log market-cap variance. Held-out residuals:
+  median |.| 1.14 log points, 27 of 113 peers off by more than 2 log points
+  (7x), 8 by more than 3 (20x). Resampling the empirical residuals, a model
+  that recovered the systematic part perfectly would still score only
+  ~0.32–0.43 on these splits (the resampling understates it, because the
+  train fit is attenuated — split 1's train beta is 0.41 against a full
+  0.51 — but the direction is unambiguous). The decisive number is the
+  shrinkage test: shrinking every held-out residual to 20% of its size
+  lifts expected Spearman only to 0.80; 0.88 needs residuals at ~12% of
+  their present size, i.e. explaining 99% of the residual variance. No
+  snapshot field explains even a fifth of it. 0.88 needs a different
+  snapshot, not a different model — the dashboard now says that in the
+  validation panel instead of implying it is a matter of tuning.
+- What radar-6 changes: the version label; the header comment (this
+  interrogation, the trap, the ceiling); the odds comment (v10's GBM odds
+  tried and worse); the dashboard's validation panel (the v10 search, the
+  trap, the 12% figure). The fitted core — log-log regression, shrunk
+  category intercepts, growth tilt 0.4, logistic odds — is exactly v9's.
+  Spearman 0.4945 / 0.4792 (mean 0.4869), within-band 0.0577, Brier
+  0.1881 / 0.2128 reverse: all unchanged.
 
 ## 2026-12-03 — radar-5 (v9): the model interrogated, ranking measured, band comparison
 
