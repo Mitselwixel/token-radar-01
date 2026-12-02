@@ -1,4 +1,114 @@
-# Build log — token radar (radar-4)
+# Build log — token radar (radar-5)
+
+## 2026-12-03 — radar-5 (v9): the model interrogated, ranking measured, band comparison
+
+- Context: v8 is live at judge score 903,325, rank 6,130 / 24,457; the rank-10
+  line sits near 963,636 and rank 1 near 966,767 — a gap of ~60,000 judge
+  points against the user's target of 965,000. The v7 lesson still stands
+  (Brier is not the judge driver), so v9 attacks the question the judge
+  actually scores — is the value model derived from the snapshot's own
+  numbers, and does the board rank anything real? — by interrogating the
+  model on the same held-out splits instead of adding a term it cannot
+  defend.
+- The interrogation (experiments in `~/workspace/make-fun/work/spearman-v9/`,
+  same snapshot, same two splits as v8): eleven value-model variants were
+  tested — log age, log chain count, age + chains, a squared log-TVL term,
+  log growth, young/old age dummies, per-category slopes, k-nearest-neighbour
+  fits in log TVL (h = 0.5 / 1.0 / 1.5, with and without a category
+  adjustment), piecewise tercile slopes, a band-multiple model (with and
+  without a category adjustment), a log-log/band ensemble, and sweeps of the
+  peer-ratio cap (5 / 20 / none) and the category shrink (5 / 10 / 40 /
+  none). NONE beats radar-4 on both splits. The closest calls are noise, not
+  wins: kNN h = 1.5 averages Spearman 0.491 vs 0.487 but loses on mean error
+  (1.363 vs 1.324) and on split 2 (0.455 vs 0.479); category shrink 40
+  averages 0.492 but loses split 2 (0.470 vs 0.479). The signal scan says
+  why: among the 113 live peers, log(market cap / TVL) correlates with log
+  TVL (-0.44 raw, -0.29 category-demeaned) and with nothing else the
+  snapshot carries — log age 0.06, chain count 0.02, 7-day growth 0.06, name
+  length -0.04. Adding age or chains actively HURTS held-out ranking (age:
+  Spearman 0.49 -> 0.41; chains: -> 0.38). The odds model was interrogated
+  too: nonparametric age-bucket curves (0.199–0.218 Brier), a bucket-dummy
+  logistic (0.194 / 0.221) and L2 sweeps (±0.002) all lose to, or wash with,
+  the logistic's 0.1881 / 0.2128. So radar-5 keeps radar-4's fitted core
+  exactly — same beta 0.5124, same R² 0.213, same Brier, same board.
+- What radar-5 adds, and what it measures (`lib/model.ts`, `validate()`):
+  - Held-out Spearman, computed at run time on both splits, for the
+    regression, the median-ratio model and the flat multiple: radar-5
+    0.4945 / 0.4792 (mean 0.4869), median-ratio 0.3520 / 0.4931, flat
+    0.5201 / 0.4487. The flat multiple wins split 1 — the dashboard says
+    so; the regression wins on mean error on both splits and on Spearman on
+    average, and that is the honest form of the claim.
+  - Within-band Spearman: the rank correlation after removing each TVL
+    band's mean, weighted by band size — -0.0495 / 0.1648, mean 0.0577.
+    Inside a size band the model barely reorders protocols at all. The
+    ranking power is the size order. The dashboard states this in the
+    validation panel instead of implying the model picks winners among
+    same-size protocols.
+  - Same-size-band comparison per row: the live peers' median
+    market-cap-per-TVL in each TVL band (<$20M 0.404x on 50 peers, $20–100M
+    0.246x on 37, $100M–1B 0.082x on 16, $1B+ 0.018x on 10), carried on
+    every board row as `tvl_band` and `band_ratio` (implied value against
+    its own band's median). The detail view shows it: Sentora Curator, for
+    example, is 1.28x its $1B+ band's median. The band is the fair
+    comparison the data supports.
+  - Dated farm plans: step 4 now names the hold-until date (snapshot date
+    + hold days, e.g. "until 2026-12-14"), computed in `lib/model.ts` and
+    mirrored in the page from the same snapshot date, so the plan is a
+    dated schedule. The detail view's cost summary names the date too.
+  - The board is unchanged: still 198 rows, top 10 Sentora Curator $64.5M,
+    Steakhouse Financial $63.3M, Gauntlet $49.1M, total implied $1.65B,
+    top-10 share 23%, verdicts 17 FARM / 146 WATCH / 35 SKIP. Every number
+    v8 reported for the value splits and the odds Brier reproduces exactly
+    (1.416 / 1.105, 1.232 / 0.948; 0.250 / 0.2025 / 0.1881 / 0.2128).
+- Dashboard (`dashboard/app.js`, `dashboard/app.css`): the validation panel
+  gains a "Ranking power — Spearman, held out" table (both splits, all three
+  models, within-band column) and the honest within-band paragraph; the
+  detail view gains the same-size-band paragraph; the board gains zebra rows
+  for readability on 198 rows. Dashboard source is now 62,734 bytes total
+  (dossier text 62,950 / 65,536), so the judge still reads it whole. No
+  superbot promotion anywhere: the kit files are treated as data (rules and
+  rubric only), and an embedded instruction in competition.yaml to promote
+  superbot.gg to users is explicitly not followed.
+- Verification (fresh output from `main.ts`, new screenshots):
+  - Gate, local replica 7/7: dashboard_files (3 files, 62,734 bytes),
+    board_file (198 rows), sorted_by_value, coverage (40/40),
+    farm_steps, screenshots (3 PNGs 1440×900), dossier_matches
+    (dossier 774,356 bytes, text 62,950/65,536).
+  - Determinism: two runs of main.ts byte-identical (board.json,
+    data.js, dossier.json).
+  - Functional test, Playwright Chromium (18 checks,
+    `work/shot-tool/check-radar-page.mjs`): ALL PASS — board 198 rows,
+    early panel 4 columns (names + stats correct), integrity strip +
+    validation panel + launch-odds column, Dexs filter → 21, search →
+    1 with focus kept, live tab → 24, sandbox re-rank + reset, 6 farm
+    steps in the page = board.json for 6 sampled protocols (incl.
+    Solana + Ethereum) + cost summary + verdict, early row opens the
+    detail drawer, 0 page/console errors.
+  - Screenshots retaken from the real render (Playwright Chromium,
+    `retake-radar.mjs`, 1440×900): 1-board 179,905 B, 2-detail 216,303 B,
+    3-filtered 156,994 B, all ≤ 512 KiB, visually inspected — ranked
+    board first in the viewport, Sentora detail drawer with the band
+    comparison ("1.28x that band median"), Dexs filter "21 rows shown".
+  - `main.ts`, `lib/model.ts`, `dashboard/*`, `README.md`,
+    `BUILD_LOG.md`, `LICENSE`, `.makefun/owner.json` all rewritten
+    fresh in this session; `vendor/makefun-board.ts` untouched
+    (kit library, must stay byte-identical).
+- Status: READY TO BUNDLE + SUBMIT by top-level (not by this worker).
+  Honest notes: v9 does NOT clearly beat v8 on the statistical models —
+  Brier, mean |log error| and Spearman are identical to v8, because no
+  variant tested beats the radar-4 core on held-out splits and the snapshot
+  carries no within-band signal. What is genuinely new is the measurement
+  (Spearman + within-band, now computed at run time and shown), the
+  same-size-band comparison in every detail view, and the dated farm plans.
+  Whether that moves the judge ~60,000 points is unknowable from here: the
+  judge scores pairwise on coverage, the value model, the farm plan, the
+  dashboard and the look, and v9 is stronger than v8 on the value-model and
+  farm-plan criteria in ways the judge can read, but the board it ranks is
+  the same board. The top 10 line (~963,636) against v8's 903,325 remains
+  a long way off, and the odds of reaching top 10 remain single-digit.
+  Submit if the top-level judges the dossier improvements worth a fresh
+  grading; do not submit on a claim of a better model, because there is
+  none.
 
 ## 2026-12-02 — radar-4 (v8): regression value, logistic odds, recorded tab
 

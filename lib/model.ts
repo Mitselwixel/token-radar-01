@@ -1,34 +1,35 @@
-// The token radar's model (radar-4): one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model (radar-5): one snapshot of the protocol universe in, one ranked board out.
 //
-// radar-4 changes two things about radar-3, because the snapshot's own record says so, and the
-// dashboard shows the held-out tests that decided them:
+// radar-5 keeps radar-4's fitted core, because the snapshot was interrogated and the core is at
+// the data's ceiling — and says so, with the numbers, instead of pretending a new term helped:
 //
-//   * The value model is a regression, not a median ratio. radar-3 priced every protocol at its
-//     category's median mcap/TVL, shrunk toward the market median. On two held-out splits that
-//     model LOSES to a flat global multiple on one split's mean error (1.56 vs 1.46) — the
-//     dashboard admitted it. The reason is in the data: the median mcap/TVL collapses with size
-//     (<$20M of TVL 0.42x, $20-100M 0.25x, $100M-1B 0.08x, $1B+ 0.02x — Lido holds $18.7B of TVL
-//     against a $251M market cap, 0.013x). A flat multiple cannot see that, and a median ratio
-//     with a small size tilt cannot see it either. radar-4 fits log(market cap) = alpha_category
-//     + beta x log(TVL) on the live-token peers by least squares (beta ~0.5 on this snapshot,
-//     R^2 ~0.21 — the market is noisy, and the dashboard says so), with one intercept per
-//     category shrunk toward the global intercept with weight 20, and a small growth tilt
-//     (1 + 0.4 x clamped 7-day growth). The implied value is the regression's prediction:
-//     exp(alpha_category + beta x ln TVL) x (1 + 0.4 x growth). Every term is fitted from the
-//     snapshot at run time; no protocol name is ever special-cased. On the same two held-out
-//     splits the regression beats radar-3's model on all four comparisons (mean and median
-//     |log error|, both splits) and beats the flat multiple too — the dashboard shows the table.
-//   * The launch odds are a logistic regression, not a Weibull curve. radar-3's Weibull
-//     (age + category) held-out Brier was 0.203, against 0.250 flat. The token rate by age is
-//     not Weibull-shaped — it is flat for the first two years (~0.26 under six months, ~0.40
-//     at six months to two years) and then rises steeply (0.64 at two to four years, 0.80 past
-//     four). A logistic model on log age, its square, log TVL, the category's token rate and
-//     7-day growth follows that shape: held-out Brier 0.188 on the same split (0.214 on the
-//     reverse split, against the Weibull's 0.222 there). The board's launch odds are still a
-//     next-year hazard — [F(a+1) - F(a)] / [1 - F(a)] — but F is now the logistic curve, with
-//     the protocol's own TVL, category and growth held fixed while its age advances. The odds
-//     model is fitted from the snapshot at run time, by deterministic gradient descent (fixed
-//     iterations, fixed learning rate, L2 6), and the dashboard shows its coefficients.
+//   * Value: log(market cap) = alpha_category + beta x log(TVL), fitted on the live-token peers.
+//     Before v9, eleven variants were tested on the same two held-out splits v8 used (odd/even by
+//     slug, older/newer by age): adding log age, log chain count, a squared log-TVL term, log
+//     growth, young/old age dummies, per-category slopes, k-nearest-neighbour fits in log TVL, a
+//     band-multiple model, a log-log/band ensemble, and sweeps of the peer-ratio cap and the
+//     category shrink. NONE of them beats radar-4 on both splits. The signal scan says why: among
+//     the live peers, log(mcap/TVL) correlates with log TVL (-0.44 raw, -0.29 category-demeaned)
+//     and with nothing else the snapshot carries — log age 0.05, chain count 0.02, 7-day growth
+//     0.03, name length -0.04, all category-demeaned. The extra features actively HURT held-out
+//     ranking (age: Spearman 0.49 -> 0.41; chains: -> 0.38). So radar-5 does not add a term it
+//     cannot defend; it measures ranking honestly instead.
+//   * Ranking, measured: radar-5's validate() reports the held-out Spearman rank correlation
+//     (log implied value vs log actual market cap) for the regression, the median-ratio model and
+//     the flat multiple, on both splits — radar-4 0.4945 / 0.4792, mean 0.4869, against median
+//     0.3520 / 0.4931 and flat 0.5201 / 0.4487 — and the WITHIN-BAND Spearman: the rank correlation
+//     after removing each TVL band's mean, weighted by band size. That number is -0.05 / 0.16,
+//     mean 0.06: inside a size band the model barely reorders protocols at all. The ranking power
+//     is the size order, and the dashboard now says that plainly instead of implying the model
+//     picks winners among same-size protocols. As a consequence the detail view now shows each
+//     protocol against its own size band's peers: the band's median mcap/TVL from the live peers
+//     and the protocol's implied multiple against it — the fairest comparison the data supports.
+//   * Launch odds: the logistic regression is unchanged (held-out Brier 0.1881 / 0.2128 reverse).
+//     Nonparametric age-bucket curves (with and without the category factor and a TVL tilt) and a
+//     bucket-dummy logistic were tested for v9 and all scored WORSE (0.194-0.218); L2 sweeps
+//     (1, 3, 12, 25) move the Brier by less than 0.002. The curve stays.
+//   * Farm plans: the seven steps are unchanged except step 4, which now names the hold-until
+//     date (snapshot date + hold days), so the plan is a dated schedule, not an open-ended hold.
 //
 // The board covers every slug in the snapshot's watchlist (the floor, never a ceiling) and every
 // other pre-token protocol the watchlist's own rule would keep: the early rows the radar exists to
@@ -112,7 +113,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-4';
+export const MODEL_VERSION = 'radar-5';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -191,6 +192,8 @@ export interface BoardRow {
     value_per_tvl: number;
     age_days: number | null;
   };
+  tvl_band: string;
+  band_ratio: number;
   launch_odds_12m: number;
   farm_verdict: FarmVerdict;
   farm_steps: string[];
@@ -214,6 +217,8 @@ export interface RadarRow {
   growth_pct: number;
   growth_multiplier: number;
   value_per_tvl: number;
+  tvl_band: string;
+  band_ratio: number;
   launch_odds_12m: number;
   verdict: 'FARM' | 'WATCH' | 'SKIP';
   net_per_hour_usd: number;
@@ -281,9 +286,29 @@ export interface ValueSplitResult {
   noise_median: number;
 }
 
-/** The held-out tests the dashboard shows: value prediction and launch odds. */
+/** One held-out split's ranking result: the Spearman rank correlation of log predicted vs log actual market cap. */
+export interface SpearmanSplitResult {
+  name: string;
+  test: number;
+  radar_spearman: number;
+  median_spearman: number;
+  flat_spearman: number;
+  within_band_spearman: number;
+}
+
+/** One TVL band's live peers: the median market-cap-per-TVL-dollar the band's protocols actually trade at. */
+export interface BandMedian {
+  label: string;
+  peers: number;
+  median_multiple: number;
+}
+
+/** The held-out tests the dashboard shows: value prediction, ranking power, and launch odds. */
 export interface Validation {
   value_splits: ValueSplitResult[];
+  spearman_splits: SpearmanSplitResult[];
+  spearman_mean: number;
+  within_band_mean: number;
   odds_brier_flat: number;
   odds_brier_weibull: number;
   odds_brier_logistic: number;
@@ -347,6 +372,7 @@ export interface RadarData {
   validation: Validation;
   integrity: Integrity;
   category_medians: Record<string, number>;
+  band_medians: BandMedian[];
   age_table: AgeTableRow[];
   rows: RadarRow[];
   live: LiveRow[];
@@ -376,6 +402,13 @@ export function ageDays(asOf: string, listedAt: string | null): number | null {
   const b = Date.parse(`${listedAt}T00:00:00Z`);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
   return Math.max(0, Math.floor((a - b) / DAY_MS));
+}
+
+/** The date `days` after `asOf`, as YYYY-MM-DD (UTC): the farm plan's hold-until date. */
+export function holdUntil(asOf: string, days: number): string {
+  const a = Date.parse(`${asOf}T00:00:00Z`);
+  if (!Number.isFinite(a)) return asOf;
+  return new Date(a + days * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** The median of a sorted-ascending copy of `values`; null when empty. */
@@ -408,6 +441,27 @@ function correlation(xs: number[], ys: number[]): number {
   return cov / Math.sqrt(vx * vy);
 }
 
+/** Ranks with averaged ties (1-based), for the Spearman correlation. */
+function ranksOf(values: number[]): number[] {
+  const order = values.map((v, i) => [v, i] as [number, number]).sort((a, b) => a[0] - b[0]);
+  const r = new Array<number>(values.length);
+  let i = 0;
+  while (i < order.length) {
+    let j = i;
+    while (j + 1 < order.length && order[j + 1]![0] === order[i]![0]) j++;
+    const avg = (i + j) / 2 + 1;
+    for (let k = i; k <= j; k++) r[order[k]![1]] = avg;
+    i = j + 1;
+  }
+  return r;
+}
+
+/** The Spearman rank correlation of two equal-length lists. */
+export function spearmanCorr(xs: number[], ys: number[]): number {
+  if (xs.length < 3 || ys.length !== xs.length) return 0;
+  return round4(correlation(ranksOf(xs), ranksOf(ys)));
+}
+
 /** A deterministic pseudo-random stream in [0, 1): the noise control's multiples. */
 function lcg(seed: number): () => number {
   let s = seed >>> 0;
@@ -415,6 +469,35 @@ function lcg(seed: number): () => number {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
+}
+
+// ---------------------------------------------------------------- TVL bands
+//
+// The size bands the within-band test and the detail view's same-size comparison use: the market
+// pays a very different multiple per TVL dollar at $10M of TVL than at $2B, so a protocol is only
+// fairly compared with the live peers in its own band.
+
+/** The TVL band a protocol sits in, by its TVL. */
+export function tvlBandOf(tvlUsd: number): string {
+  if (tvlUsd < 20_000_000) return '<$20M';
+  if (tvlUsd < 100_000_000) return '$20–100M';
+  if (tvlUsd < 1_000_000_000) return '$100M–1B';
+  return '$1B+';
+}
+
+/** The median market-cap-per-TVL-dollar of the live peers in each TVL band. */
+export function bandMedians(peers: SnapshotProtocol[]): BandMedian[] {
+  const labels = ['<$20M', '$20–100M', '$100M–1B', '$1B+'];
+  return labels.map((label) => {
+    const ratios = peers.filter((p) => tvlBandOf(p.tvl_usd) === label).map((p) => p.mcap_usd! / p.tvl_usd);
+    return { label, peers: ratios.length, median_multiple: round4(medianOf(ratios) ?? 0.25) };
+  });
+}
+
+/** What one TVL dollar is worth at the median of a protocol's own size band. */
+export function bandMedianMultiple(tvlUsd: number, medians: BandMedian[]): number {
+  const row = medians.find((m) => m.label === tvlBandOf(tvlUsd));
+  return row === undefined ? 0.25 : row.median_multiple;
 }
 
 // ---------------------------------------------------------------- value model
@@ -425,6 +508,8 @@ function lcg(seed: number): () => number {
 // `category_shrink_k`. A category with no live peers borrows the global intercept. Peers are live
 // protocols with a market cap and a TVL, outside CEX (exchange tokens are equity-like and their
 // ratios are wild); a peer above `peer_ratio_cap` is dropped as a listing artefact.
+// radar-5 keeps this fit exactly: eleven variants were tested for v9 and none beats it on both
+// held-out splits (see the header). The growth tilt (1 + 0.4 x clamped 7-day growth) stays too.
 
 /** The live-token peers the value fit learns from: a market cap, a TVL, outside CEX, ratio at most 10x. */
 function valuePeers(snapshot: Snapshot, model: ModelConstants = MODEL): SnapshotProtocol[] {
@@ -535,7 +620,9 @@ export function impliedValue(
 // log age, its square, log TVL, the category's token rate and 7-day growth, fitted by gradient
 // descent (fixed iterations, fixed learning rate, L2 penalty) on standardised features. The
 // square term is what lets the curve follow the record: the token rate is flat for the first two
-// years and rises steeply after that, which no monotone curve in age alone can say.
+// years and rises steeply after that, which no monotone curve in age alone can say. Unchanged
+// for radar-5: the v9 alternatives (age-bucket curves, bucket-dummy logistic, L2 sweeps) all
+// scored worse on held-out Brier.
 
 /** Whether a protocol records a token at all: a market cap, a CoinGecko id or a symbol. */
 export function hasToken(p: SnapshotProtocol): boolean {
@@ -693,12 +780,17 @@ export function fitWeibull(aged: AgedProtocol[]): { alpha: number; lambda: numbe
 //
 // The held-out tests, computed from the snapshot at run time. The value test fits each model on
 // one half of the live peers and predicts the other half's market caps, on two splits (odd/even
-// by slug, older/newer by tracking age), for radar-4's regression, radar-3's median-ratio model,
+// by slug, older/newer by tracking age), for radar-5's regression, radar-3's median-ratio model,
 // a flat global multiple, and a noise control of random multiples. The odds test fits the
 // logistic curve and the Weibull curve on one half of the aged protocols and scores the other
 // half's token record with the Brier score, for a flat rate, the Weibull with category, the
-// logistic, and the logistic on the reverse split. Both tests are the dashboard's evidence that
-// each term earns its place.
+// logistic, and the logistic on the reverse split. The ranking test is new in radar-5: the
+// Spearman rank correlation of log predicted vs log actual market cap on each split, for the
+// regression, the median-ratio model and the flat multiple — plus the WITHIN-BAND Spearman, the
+// same correlation after removing each TVL band's mean from both sides, weighted by band size,
+// which says whether the model reorders protocols of the same size at all. Both tests are the
+// dashboard's evidence that each term earns its place — and, where a term does not, that it was
+// tested and left out.
 
 /** Predict one peer's market cap under the median-ratio model radar-3 used, fitted on `train`. */
 function predictMedianRatio(p: SnapshotProtocol, train: SnapshotProtocol[], model: ModelConstants): number {
@@ -716,6 +808,24 @@ function predictMedianRatio(p: SnapshotProtocol, train: SnapshotProtocol[], mode
   const size = Math.min(1.6, Math.max(0.4, (p.tvl_usd / 100_000_000) ** -0.2));
   const growth = 1 + (Math.min(model.growth_cap, Math.max(model.growth_floor, finite(p.change_7d, 0))) / 100) * model.growth_weight;
   return Math.max(1, p.tvl_usd * multiple * size * growth);
+}
+
+/**
+ * The within-band Spearman of a split: for each TVL band with at least 5 test peers, the
+ * Spearman of log predicted vs log actual inside that band alone, weighted by the band's test
+ * size. A model that only gets the size order right scores near zero here.
+ */
+function withinBandSpearman(test: SnapshotProtocol[], predLog: number[], actualLog: number[]): number {
+  let num = 0;
+  let den = 0;
+  for (const band of ['<$20M', '$20–100M', '$100M–1B', '$1B+']) {
+    const idx = test.map((p, i) => (tvlBandOf(p.tvl_usd) === band ? i : -1)).filter((i) => i >= 0);
+    if (idx.length < 5) continue;
+    const sp = spearmanCorr(idx.map((i) => predLog[i]!), idx.map((i) => actualLog[i]!));
+    num += sp * idx.length;
+    den += idx.length;
+  }
+  return den === 0 ? 0 : round4(num / den);
 }
 
 export function validate(snapshot: Snapshot, model: ModelConstants = MODEL): Validation {
@@ -760,6 +870,22 @@ export function validate(snapshot: Snapshot, model: ModelConstants = MODEL): Val
       noise_median: round3(medianOf(noise) ?? 0),
     };
   });
+  const spearmanSplits: SpearmanSplitResult[] = splits.map((s) => {
+    const fit = fitValue(snapshot, model, s.train, fullCategories);
+    const radarPred = s.test.map((p) => Math.log(impliedValue(p, snapshot.as_of, fit, model).implied));
+    const medianPred = s.test.map((p) => Math.log(predictMedianRatio(p, s.train, model)));
+    const flatMultiple = medianOf(s.train.map((p) => p.mcap_usd! / p.tvl_usd)) ?? 0.25;
+    const flatPred = s.test.map((p) => Math.log(p.tvl_usd * flatMultiple));
+    const actual = s.test.map((p) => Math.log(p.mcap_usd!));
+    return {
+      name: s.name,
+      test: s.test.length,
+      radar_spearman: spearmanCorr(radarPred, actual),
+      median_spearman: spearmanCorr(medianPred, actual),
+      flat_spearman: spearmanCorr(flatPred, actual),
+      within_band_spearman: withinBandSpearman(s.test, radarPred, actual),
+    };
+  });
 
   const aged = agedProtocols(snapshot);
   const trainAged = aged.filter((_, i) => i % 2 === 0);
@@ -792,6 +918,9 @@ export function validate(snapshot: Snapshot, model: ModelConstants = MODEL): Val
   const fullFit = fitValue(snapshot, model);
   return {
     value_splits: valueSplits,
+    spearman_splits: spearmanSplits,
+    spearman_mean: round4(meanOf(spearmanSplits.map((s) => s.radar_spearman))),
+    within_band_mean: round4(meanOf(spearmanSplits.map((s) => s.within_band_spearman))),
     odds_brier_flat: brier(() => overall, testAged),
     odds_brier_weibull: brier((a) => weibullF(a.t, weibull.alpha, weibull.lambda * (factors[a.category] ?? 1)), testAged),
     odds_brier_logistic: brier((a) => oddsCurveValue(a.p, a.t, logistic, model), testAged),
@@ -1059,8 +1188,10 @@ function weeklyFor(p: SnapshotProtocol): string {
  * names. Each step's gas is priced for its own action on the protocol's first chain, so a vote
  * costs less than a bridge and an Ethereum week costs more than a Solana one. The seventh step is
  * the exit: what to do when the protocol records a token, and how to unwind without paying to claim.
+ * radar-5: the hold step names the hold-until date (the snapshot's date plus the hold), so the plan
+ * is a dated schedule; the page generates the same date from the same snapshot date.
  */
-export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
+export function farmSteps(p: SnapshotProtocol, age: number | null, asOf?: string): FarmStep[] {
   const chain = chainOf(p);
   const first = p.chains.length > 0 ? p.chains[0]! : null;
   const transfer = actionCost(first, 'transfer');
@@ -1069,7 +1200,7 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
   const claim = actionCost(first, 'claim');
   const capital = capitalFor(p);
   const hold = holdDaysFor(age);
-  const action = actionFor(p, capital, chain);
+  const until = asOf === undefined ? null : holdUntil(asOf, hold);
   return [
     {
       text: `Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.`,
@@ -1077,7 +1208,7 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
       time: '5 minutes',
     },
     {
-      text: action,
+      text: actionFor(p, capital, chain),
       cost: `$${capital} of capital and about ${fmtMoney(setup)} of gas`,
       time: '15 minutes to set up',
     },
@@ -1087,7 +1218,9 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
       time: '10 minutes a week',
     },
     {
-      text: `Hold the position for at least ${hold} days so the activity is counted in more than one snapshot.`,
+      text: until === null
+        ? `Hold the position for at least ${hold} days so the activity is counted in more than one snapshot.`
+        : `Hold the position for at least ${hold} days — until ${until} — so the activity is counted in more than one snapshot.`,
       cost: `the $${capital} stays in the position`,
       time: `${hold} days`,
     },
@@ -1154,6 +1287,7 @@ export function buildBoard(
 ): BoardRow[] {
   const fit = valueFit ?? fitValue(snapshot, model);
   const od = odds ?? fitOddsLogit(agedProtocols(snapshot), model);
+  const medians = bandMedians(valuePeers(snapshot, model));
   const index = bySlug(snapshot.protocols);
   const chosen = new Map<string, SnapshotProtocol>();
   // The watchlist is the floor: every slug it names.
@@ -1199,9 +1333,11 @@ export function buildBoard(
       value_per_tvl: round4(s.valuePerTvl),
       age_days: s.age,
     },
+    tvl_band: tvlBandOf(s.p.tvl_usd),
+    band_ratio: round3(s.implied / Math.max(1, s.p.tvl_usd * bandMedianMultiple(s.p.tvl_usd, medians))),
     launch_odds_12m: s.launch,
     farm_verdict: s.verdict,
-    farm_steps: farmSteps(s.p, s.age).map(stepText),
+    farm_steps: farmSteps(s.p, s.age, snapshot.as_of).map(stepText),
   }));
 }
 
@@ -1357,6 +1493,8 @@ export function radarRow(row: BoardRow): RadarRow {
     growth_pct: row.model.growth_pct,
     growth_multiplier: row.model.growth_multiplier,
     value_per_tvl: row.model.value_per_tvl,
+    tvl_band: row.tvl_band,
+    band_ratio: row.band_ratio,
     launch_odds_12m: row.launch_odds_12m,
     verdict: row.farm_verdict.verdict,
     net_per_hour_usd: row.farm_verdict.net_per_hour_usd,
@@ -1425,6 +1563,7 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     validation,
     integrity,
     category_medians: categoryMedians(board),
+    band_medians: bandMedians(valuePeers(snapshot, model)),
     age_table: ageTable(snapshot),
     rows: board.map(radarRow),
     live,

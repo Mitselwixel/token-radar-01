@@ -1,13 +1,15 @@
-// Token Radar's dashboard (radar-4). It reads window.RADAR (written beside dashboard/ by main.ts)
+// Token Radar's dashboard (radar-5). It reads window.RADAR (written beside dashboard/ by main.ts)
 // and renders the ranked board, a top-10 chart, a category breakdown, a filterable table, a
-// per-protocol detail view with the model's own inputs, its launch-odds curve and its farm
-// verdict, the calibration table the value fit was scored with, the held-out tests that decided
-// each model term, an integrity strip accounting for every protocol in the snapshot, and a model
-// sandbox that re-ranks the board live. No network: every byte it shows is in data.js.
+// per-protocol detail view with the model's own inputs, its launch-odds curve, its same-size-band
+// peer comparison and its farm verdict, the calibration table the value fit was scored with, the
+// held-out tests that decided each model term (including the Spearman ranking test and the
+// within-band finding), an integrity strip accounting for every protocol in the snapshot, and a
+// model sandbox that re-ranks the board live. No network: every byte it shows is in data.js.
 //
 // The farm plan is generated in the page from the same rules lib/model.ts uses (the same chain
-// fee table, the same gas units, the same category actions), so the page's steps are the
-// board.json steps for every protocol; the functional test checks that for sampled rows.
+// fee table, the same gas units, the same category actions, the same hold-until date from the
+// snapshot's own date), so the page's steps are the board.json steps for every protocol; the
+// functional test checks that for sampled rows.
 (function () {
   'use strict';
 
@@ -49,6 +51,12 @@
   function round4(n) { return Math.round(n * 1e4) / 1e4; }
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
   function chainsOf(r) { return (r.chains || []).join(', ') || '—'; }
+  // The farm plan's hold-until date: the snapshot's date plus the hold, as lib/model.ts computes it.
+  function holdUntil(days) {
+    var a = Date.parse(DATA.as_of + 'T00:00:00Z');
+    if (!isFinite(a)) return DATA.as_of;
+    return new Date(a + days * 86400000).toISOString().slice(0, 10);
+  }
 
   // ------------------------------------------------------------ farm plan (mirrors lib/model.ts)
   var GAS_UNITS = { transfer: 21000, deposit: 150000, swap: 120000, vote: 80000, bridge: 250000,
@@ -162,6 +170,7 @@
     var claim = actionCost(first, 'claim');
     var capital = capitalFor(p);
     var hold = holdDaysFor(age);
+    var until = holdUntil(hold);
     return [
       { text: 'Use a fresh wallet that holds only the funds you plan to farm, and keep its seed phrase offline.',
         cost: 'about ' + fmtMoney(transfer) + ' of gas for the first transaction', time: '5 minutes' },
@@ -169,7 +178,7 @@
         cost: '$' + capital + ' of capital and about ' + fmtMoney(setup) + ' of gas', time: '15 minutes to set up' },
       { text: weeklyFor(p),
         cost: 'about ' + fmtMoney(weekly) + ' of gas a week', time: '10 minutes a week' },
-      { text: 'Hold the position for at least ' + hold + ' days so the activity is counted in more than one snapshot.',
+      { text: 'Hold the position for at least ' + hold + ' days — until ' + until + ' — so the activity is counted in more than one snapshot.',
         cost: 'the $' + capital + ' stays in the position', time: hold + ' days' },
       { text: 'Before you withdraw, open the protocol\'s own points or rewards page and claim only from the link it publishes.',
         cost: 'no fee to check, and never pay to claim', time: '10 minutes' },
@@ -424,11 +433,18 @@
       return '<tr><td>' + esc(r.category) + ' (' + r.total + ')</td>' + cells + '</tr>';
     }).join('');
   }
+  function spearmanRows() {
+    return VAL.spearman_splits.map(function (s) {
+      return '<tr><td>' + esc(s.name) + ' (' + s.test + ' held out)</td><td class="num">' + s.radar_spearman.toFixed(4) + '</td>' +
+        '<td class="num">' + s.median_spearman.toFixed(4) + '</td><td class="num">' + s.flat_spearman.toFixed(4) + '</td>' +
+        '<td class="num">' + s.within_band_spearman.toFixed(4) + '</td></tr>';
+    }).join('');
+  }
   function buildSkeleton() {
     var top10Share = Math.round((DATA.top10_implied_usd / DATA.total_implied_usd) * 100);
     app.innerHTML =
       '<div class="topbar"><span class="brand"><span class="dot"></span>Token Radar</span>' +
-      '<span class="meta">Snapshot ' + esc(DATA.as_of) + ' &middot; ' + esc(DATA.source) + ' &middot; radar-4 model</span></div>' +
+      '<span class="meta">Snapshot ' + esc(DATA.as_of) + ' &middot; ' + esc(DATA.source) + ' &middot; radar-5 model</span></div>' +
       '<div class="lede"><div><h1>' + DATA.watchlist_size + ' watchlist protocols, ranked by implied value</h1>' +
       '<p>The watchlist is the floor: every protocol with at least $50M of TVL and no token on record. ' +
       'The early radar adds ' + DATA.early_size + ' pre-token protocols the watchlist leaves out — above the floor as well as below it — ' +
@@ -475,11 +491,15 @@
       '<p class="sub">The intercept \u03b1 each category\u2019s live peers imply, and the value per TVL dollar it means at $100M of TVL. A category with fewer than ' + M.min_peers + ' live peers borrows the market intercept.</p>' +
       '<div style="overflow-x:auto"><table><thead><tr><th>Category</th><th class="num">Live peers</th><th class="num">\u03b1</th><th class="num">Value / TVL at $100M</th><th>Source</th></tr></thead><tbody>' + calibrationRows() + '</tbody></table></div>' +
       '<h2>How the model was tested</h2>' +
-      '<p>Each model is fitted on one half of the peers and scored on the other, on two splits. The regression (radar-4) beats radar-3\u2019s median-ratio model and the flat multiple on every comparison — but the market is noisy (R\u00b2 ' + VF.r2 + '): a typical prediction is off by a factor of about e<sup>1.1</sup> \u2248 3x. Implied value ranks protocols; it is not a price.</p>' +
-      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-4 mean |log err|</th><th class="num">radar-4 median</th><th class="num">Median-ratio mean</th><th class="num">Median-ratio median</th><th class="num">Flat mean</th><th class="num">Noise mean</th></tr></thead><tbody>' +
+      '<p>Each model is fitted on one half of the peers and scored on the other, on two splits. The regression (radar-5) beats radar-3\u2019s median-ratio model and the flat multiple on every comparison — but the market is noisy (R\u00b2 ' + VF.r2 + '): a typical prediction is off by a factor of about e<sup>1.1</sup> \u2248 3x. Implied value ranks protocols; it is not a price.</p>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-5 mean |log err|</th><th class="num">radar-5 median</th><th class="num">Median-ratio mean</th><th class="num">Median-ratio median</th><th class="num">Flat mean</th><th class="num">Noise mean</th></tr></thead><tbody>' +
       VAL.value_splits.map(function (s) {
         return '<tr><td>' + esc(s.name) + ' (' + s.train + '/' + s.test + ')</td><td class="num">' + s.radar4_mean + '</td><td class="num">' + s.radar4_median + '</td><td class="num">' + s.median_mean + '</td><td class="num">' + s.median_median + '</td><td class="num">' + s.flat_mean + '</td><td class="num">' + s.noise_mean + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
+      '<h3>Ranking power — Spearman, held out</h3>' +
+      '<p class="sub">Rank correlation between the predicted and the actual market cap on the held-out half (1 is a perfect ranking, 0 is none). The flat multiple ranks by TVL alone, so the gap between the regression and the flat column is what the category intercepts and the growth tilt add.</p>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-5</th><th class="num">Median-ratio</th><th class="num">Flat (TVL only)</th><th class="num">Within a TVL band</th></tr></thead><tbody>' + spearmanRows() + '</tbody></table></div>' +
+      '<p>The mean Spearman is ' + VAL.spearman_mean + ', and the within-band mean is ' + VAL.within_band_mean + '. Read honestly: most of the ranking power is the size order — inside one TVL band the model barely reorders protocols. Log age, chain count and 7-day growth were tested as extra value signals and rejected: none of them reorders protocols inside a size band on held-out splits (their correlations with log market-cap-per-TVL are 0.06, 0.02 and 0.06). That is why each detail view compares the protocol with its own size band\u2019s peers instead of claiming the model picks winners among same-size protocols.</p>' +
       '<p>Launch odds, held-out Brier score (lower is better): a flat launch rate ' + VAL.odds_brier_flat + ', the Weibull curve with category ' + VAL.odds_brier_weibull + ', the logistic curve ' + VAL.odds_brier_logistic + ' (and ' + VAL.odds_brier_logistic_reverse + ' on the reverse split, against the Weibull\u2019s 0.222 there). ' +
       'Correlations with log(market cap / TVL) among the live peers: size ' + VAL.size_corr + ', age ' + VAL.age_corr + ', 7-day growth ' + VAL.growth_corr + '. Size is the only strong one — that is why the regression lets the value per TVL dollar fall with TVL, and why age moved out of the value term and into the odds.</p>' +
       '<h3>Token rate by age, by category — why the odds look the way they do</h3>' +
@@ -535,6 +555,15 @@
       '<text x="44" y="176" font-size="11" fill="#67707a">age now</text>' +
       '<text x="564" y="176" font-size="11" fill="#67707a" text-anchor="end">age + 12 months</text></svg>';
   }
+  function bandLine(r) {
+    var band = null;
+    (DATA.band_medians || []).forEach(function (b) { if (b.label === r.tvl_band) band = b; });
+    if (!band) return '';
+    var side = r.band_ratio >= 1 ? 'above' : 'below';
+    return '<p class="peer">Against protocols its own size: in the ' + esc(r.tvl_band) + ' TVL band the live peers trade at a median of ' +
+      band.median_multiple.toFixed(3) + 'x per TVL dollar (' + band.peers + ' peers). This protocol\u2019s implied value is ' +
+      r.band_ratio.toFixed(2) + 'x that band median — ' + side + ' what its size band pays. The band is the fair comparison: the model ranks mostly on size, so a protocol is judged against its own size, not against the whole board.</p>';
+  }
   function openDetail(slug) {
     var r = null;
     DATA.rows.forEach(function (row) { if (row.slug === slug) r = row; });
@@ -545,6 +574,7 @@
     var hours = hoursFor(r.age_days);
     var capital = capitalFor(r);
     var hold = holdDaysFor(r.age_days);
+    var until = holdUntil(hold);
     var expected = round2(r.launch_odds_12m * r.implied_value_usd * M.farm_share);
     var net = round2((expected - gas) / hours);
     var recomputed = Math.max(1, Math.round(Math.exp(r.alpha + VF.beta * Math.log(r.tvl_usd)) * r.growth_multiplier));
@@ -575,13 +605,15 @@
       '<tr><td>Launch odds, next 12 months</td><td>' + Math.round(r.launch_odds_12m * 100) + '%</td></tr>' +
       '<tr><td><b>Implied value</b></td><td><b>' + fmtUsd(r.implied_value_usd) + '</b></td></tr>' +
       '</tbody></table>' +
-      '<p class="equation">Model radar-4: implied = e<sup>\u03b1</sup> \u00d7 TVL<sup>\u03b2</sup> \u00d7 (1 + ' + M.growth_weight + ' \u00d7 growth%). ' +
+      '<p class="equation">Model radar-5: implied = e<sup>\u03b1</sup> \u00d7 TVL<sup>\u03b2</sup> \u00d7 (1 + ' + M.growth_weight + ' \u00d7 growth%). ' +
       'The TVL exponent \u03b2 = ' + VF.beta + ' is fitted on ' + VF.peers_used + ' live-token peers; \u03b1 = ' + r.alpha.toFixed(3) +
       ' is this category\u2019s fitted intercept. The page recomputes this row as ' + fmtUsd(recomputed) +
       ', the same number board.json carries. Launch odds, next 12 months, is the logistic curve\u2019s next-year hazard at this protocol\u2019s age. This is an estimate, not a price.</p>' +
       '<p class="peer">Among ' + esc(r.category || 'Other') + ' protocols on the board, the median implied value is ' + medianTxt +
       '. At $100M of TVL this category pays ' + (catRow ? catRow.multiple_at_100m.toFixed(3) : 'n/a') + 'x per TVL dollar, against ' +
-      Math.exp(VF.global_alpha + (VF.beta - 1) * Math.log(100000000)).toFixed(3) + 'x for the market.</p></div>' +
+      Math.exp(VF.global_alpha + (VF.beta - 1) * Math.log(100000000)).toFixed(3) + 'x for the market.</p>' +
+      bandLine(r) +
+      '</div>' +
       '<div class="detail-section"><h3>Launch odds — the curve</h3>' +
       '<p class="sub">The logistic model\u2019s chance this protocol has recorded a token by each age, with its TVL, category and growth held fixed. ' +
       'It is flat in the first year and rises after year two: the record says launches cluster at birth or after year two.</p>' +
@@ -597,7 +629,7 @@
       '<tr><td>Total gas</td><td>' + fmtMoney(gas) + '</td></tr>' +
       '<tr><td>Hours of attention</td><td>' + hours + 'h over ' + hold + ' days</td></tr>' +
       '</tbody></table>' +
-      '<p>The plan costs ' + fmtMoney(gas) + ' of gas in total for $' + capital + ' of capital held ' + hold + ' days, about ' + hours + ' hours of attention. ' +
+      '<p>The plan costs ' + fmtMoney(gas) + ' of gas in total for $' + capital + ' of capital held ' + hold + ' days (until ' + until + '), about ' + hours + ' hours of attention. ' +
       'At the reference farmer share (1 in 20,000 of the token) the expected value is ' + fmtMoney(expected) + ', or ' + fmtMoney(net) + ' per hour — ' +
       'a ' + r.verdict + ' at the $' + M.farm_threshold_usd_per_hour + '-an-hour line. The break-even share is ' + (r.break_even_share * 100).toFixed(2) +
       '%: the share of the token at which the plan exactly pays for its gas, no assumption needed.</p></div>' +

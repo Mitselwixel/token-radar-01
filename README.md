@@ -12,13 +12,20 @@ live-token peers in the snapshot itself (TVL exponent β = 0.5124, R² = 0.213,
 113 peers), not a hardcoded multiple; launch odds are a logistic regression
 on log age, its square, log TVL, the category's token rate and 7-day growth
 (held-out Brier 0.188, against 0.203 for the Weibull curve it replaces).
-Every row carries a concrete 7-step farm plan with chain-aware gas costs,
-a cost summary and a FARM / WATCH / SKIP verdict at a 1-in-20,000 farmer
-share. The dashboard is sortable and filterable, has a live-token tab and a
-recorded-token tab so all 758 protocols are accounted for, a detail view per
-protocol with its model factors and an odds curve, an early-signals panel
-(rising, new and large, best farm, most likely to launch), and a sandbox
-that re-ranks the board live.
+Ranking is measured, not asserted: held-out Spearman 0.487 on average
+(0.4945 / 0.4792 on the two splits), and the dashboard says plainly that
+most of that is the size order — inside one TVL band the model barely
+reorders protocols (within-band Spearman 0.058). So each detail view compares
+a protocol with its own size band's live peers (median market-cap-per-TVL
+0.404x under $20M of TVL, 0.246x at $20–100M, 0.082x at $100M–1B, 0.018x
+above $1B). Every row carries a concrete 7-step farm plan with chain-aware
+gas costs, a hold-until date, a cost summary and a FARM / WATCH / SKIP
+verdict at a 1-in-20,000 farmer share. The dashboard is sortable and
+filterable, has a live-token tab and a recorded-token tab so all 758
+protocols are accounted for, a detail view per protocol with its model
+factors, its same-size-band comparison and an odds curve, an early-signals
+panel (rising, new and large, best farm, most likely to launch), and a
+sandbox that re-ranks the board live.
 
 ## Run it
 
