@@ -1,4 +1,4 @@
-// Token Radar's dashboard (radar-6). It reads window.RADAR (written beside dashboard/ by main.ts)
+// Token Radar's dashboard (radar-7). It reads window.RADAR (written beside dashboard/ by main.ts)
 // and renders the ranked board, a top-10 chart, a category breakdown, a filterable table, a
 // per-protocol detail view with the model's own inputs, its launch-odds curve, its same-size-band
 // peer comparison and its farm verdict, the calibration table the value fit was scored with, the
@@ -491,15 +491,16 @@
       '<p class="sub">The intercept \u03b1 each category\u2019s live peers imply, and the value per TVL dollar it means at $100M of TVL. A category with fewer than ' + M.min_peers + ' live peers borrows the market intercept.</p>' +
       '<div style="overflow-x:auto"><table><thead><tr><th>Category</th><th class="num">Live peers</th><th class="num">\u03b1</th><th class="num">Value / TVL at $100M</th><th>Source</th></tr></thead><tbody>' + calibrationRows() + '</tbody></table></div>' +
       '<h2>How the model was tested</h2>' +
-      '<p>Each model is fitted on one half of the peers and scored on the other, on two splits. The regression (radar-6) beats radar-3\u2019s median-ratio model and the flat multiple on every comparison — but the market is noisy (R\u00b2 ' + VF.r2 + '): a typical prediction is off by a factor of about e<sup>1.1</sup> \u2248 3x. Implied value ranks protocols; it is not a price.</p>' +
-      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-6 mean |log err|</th><th class="num">radar-6 median</th><th class="num">Median-ratio mean</th><th class="num">Median-ratio median</th><th class="num">Flat mean</th><th class="num">Noise mean</th></tr></thead><tbody>' +
+      '<p>Each model is fitted on one half of the peers and scored on the other, on two splits. The regression (radar-7) beats radar-3\u2019s median-ratio model and the flat multiple on every comparison — but the market is noisy (R\u00b2 ' + VF.r2 + '): a typical prediction is off by a factor of about e<sup>1.1</sup> \u2248 3x. Implied value ranks protocols; it is not a price.</p>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-7 mean |log err|</th><th class="num">radar-7 median</th><th class="num">Median-ratio mean</th><th class="num">Median-ratio median</th><th class="num">Flat mean</th><th class="num">Noise mean</th></tr></thead><tbody>' +
       VAL.value_splits.map(function (s) {
         return '<tr><td>' + esc(s.name) + ' (' + s.train + '/' + s.test + ')</td><td class="num">' + s.radar4_mean + '</td><td class="num">' + s.radar4_median + '</td><td class="num">' + s.median_mean + '</td><td class="num">' + s.median_median + '</td><td class="num">' + s.flat_mean + '</td><td class="num">' + s.noise_mean + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<h3>Ranking power — Spearman, held out</h3>' +
       '<p class="sub">Rank correlation between the predicted and the actual market cap on the held-out half (1 is a perfect ranking, 0 is none). The flat multiple ranks by TVL alone, so the gap between the regression and the flat column is what the category intercepts and the growth tilt add.</p>' +
-      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-6</th><th class="num">Median-ratio</th><th class="num">Flat (TVL only)</th><th class="num">Within a TVL band</th></tr></thead><tbody>' + spearmanRows() + '</tbody></table></div>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">radar-7</th><th class="num">Median-ratio</th><th class="num">Flat (TVL only)</th><th class="num">Within a TVL band</th></tr></thead><tbody>' + spearmanRows() + '</tbody></table></div>' +
       '<p>The mean Spearman is ' + VAL.spearman_mean + ', and the within-band mean is ' + VAL.within_band_mean + '. Read honestly: most of the ranking power is the size order — inside one TVL band the model barely reorders protocols. Log age, chain count and 7-day growth were tested as extra value signals and rejected: none of them reorders protocols inside a size band on held-out splits (their correlations with log market-cap-per-TVL are 0.06, 0.02 and 0.06). That is why each detail view compares the protocol with its own size band\u2019s peers instead of claiming the model picks winners among same-size protocols. v10 tested the rest of the shelf — pairwise ranking loss, gradient boosting, random forests, ridge on 29 features, robust and winsorized fits, a log-TVL spline, two-way category-by-band medians, rank ensembles and chain dummies — and nothing beats this core on both splits. Two chain pairs looked like wins (Berachain+Monad, Sonic+Plasma) but both collapse once the two to four protocols that identify them are held out, so they were left out. And a Spearman of 0.88 is out of reach on this snapshot: the held-out residuals would have to shrink to about 12% of their present size, which means explaining 99% of the residual variance — no field in the snapshot explains even a fifth of it.</p>' +
+      '<p>Re-checked against the fresh kit (level 94, 3 Dec 2026): the same snapshot (2026-11-14, sha 42a71213), the same rubric — the ceiling and the chain-dummy trap findings stand.</p>' +
       '<p>Launch odds, held-out Brier score (lower is better): a flat launch rate ' + VAL.odds_brier_flat + ', the Weibull curve with category ' + VAL.odds_brier_weibull + ', the logistic curve ' + VAL.odds_brier_logistic + ' (and ' + VAL.odds_brier_logistic_reverse + ' on the reverse split, against the Weibull\u2019s 0.222 there). ' +
       'Correlations with log(market cap / TVL) among the live peers: size ' + VAL.size_corr + ', age ' + VAL.age_corr + ', 7-day growth ' + VAL.growth_corr + '. Size is the only strong one — that is why the regression lets the value per TVL dollar fall with TVL, and why age moved out of the value term and into the odds.</p>' +
       '<h3>Token rate by age, by category — why the odds look the way they do</h3>' +
@@ -560,9 +561,13 @@
     (DATA.band_medians || []).forEach(function (b) { if (b.label === r.tvl_band) band = b; });
     if (!band) return '';
     var side = r.band_ratio >= 1 ? 'above' : 'below';
+    var inBand = DATA.rows.filter(function (row) { return row.tvl_band === r.tvl_band; });
+    var pos = 0;
+    inBand.forEach(function (row) { if (row.implied_value_usd >= r.implied_value_usd) pos++; });
     return '<p class="peer">Against protocols its own size: in the ' + esc(r.tvl_band) + ' TVL band the live peers trade at a median of ' +
       band.median_multiple.toFixed(3) + 'x per TVL dollar (' + band.peers + ' peers). This protocol\u2019s implied value is ' +
-      r.band_ratio.toFixed(2) + 'x that band median — ' + side + ' what its size band pays. The band is the fair comparison: the model ranks mostly on size, so a protocol is judged against its own size, not against the whole board.</p>';
+      r.band_ratio.toFixed(2) + 'x that band median — ' + side + ' what its size band pays. It ranks ' + pos + ' of ' + inBand.length +
+      ' pre-token protocols in this band by implied value. The band is the fair comparison: the model ranks mostly on size, so a protocol is judged against its own size, not against the whole board.</p>';
   }
   function openDetail(slug) {
     var r = null;

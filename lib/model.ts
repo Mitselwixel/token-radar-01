@@ -1,6 +1,14 @@
-// The token radar's model (radar-6): one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model (radar-7): one snapshot of the protocol universe in, one ranked board out.
 //
-// radar-6 keeps radar-4's fitted core, because the snapshot was interrogated twice and the core is at
+// radar-7 (3 Dec 2026) changes nothing in the fit: the fresh kit (level 94) was re-checked
+// the same day — the snapshot is byte-identical (2026-11-14, sha256 42a71213…, 758 protocols),
+// competition.yaml is byte-identical (the rubric is unchanged), only the harness/scorer versions
+// moved. So the ceiling and the chain-dummy trap findings of v10 stand on the newest kit, and
+// the board, the implied values and the farm plans are byte-identical to radar-6 except the
+// version label and the dashboard text. Held-out Spearman stays 0.4869, Brier 0.1881 — still
+// below the 0.88 submit line, so this version is not submitted either.
+//
+// radar-7 keeps radar-4's fitted core, because the snapshot was interrogated twice and the core is at
 // the data's ceiling — and says so, with the numbers, instead of pretending a new term helped:
 //
 //   * Value: log(market cap) = alpha_category + beta x log(TVL), fitted on the live-token peers.
@@ -23,7 +31,7 @@
 //     splits) but both collapse when the 2-4 protocols that identify them are held out of the test
 //     set — the dummies tag individual protocols (a +2.97 residual on one, -2.63 on another), not a
 //     chain effect — so they were left out, and the entry says so instead of banking the points.
-//     So radar-6 does not add a term it cannot defend; it measures ranking honestly instead.
+//     So radar-7 does not add a term it cannot defend; it measures ranking honestly instead.
 //   * The ceiling: the target Spearman 0.88 is out of reach on this snapshot, and v10 measured by
 //     how far. The fitted systematic part explains R² 0.213 of log market cap; the held-out
 //     residuals have median |.| 1.14 log points and 27 of 113 peers are off by more than 2 log
@@ -31,7 +39,7 @@
 //     of the residual variance — is what 0.88 would take; no field in the snapshot explains even
 //     a fifth of it (best residual correlation 0.20, a two-protocol name artefact). The dashboard
 //     states this plainly instead of implying 0.88 is a matter of tuning.
-//   * Ranking, measured: radar-6's validate() reports the held-out Spearman rank correlation
+//   * Ranking, measured: radar-7's validate() reports the held-out Spearman rank correlation
 //     (log implied value vs log actual market cap) for the regression, the median-ratio model and
 //     the flat multiple, on both splits — radar-4 0.4945 / 0.4792, mean 0.4869, against median
 //     0.3520 / 0.4931 and flat 0.5201 / 0.4487 — and the WITHIN-BAND Spearman: the rank correlation
@@ -130,7 +138,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-6';
+export const MODEL_VERSION = 'radar-7';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -525,7 +533,7 @@ export function bandMedianMultiple(tvlUsd: number, medians: BandMedian[]): numbe
 // `category_shrink_k`. A category with no live peers borrows the global intercept. Peers are live
 // protocols with a market cap and a TVL, outside CEX (exchange tokens are equity-like and their
 // ratios are wild); a peer above `peer_ratio_cap` is dropped as a listing artefact.
-// radar-6 keeps this fit exactly: eleven variants were tested for v9 and the rest of the shelf
+// radar-7 keeps this fit exactly: eleven variants were tested for v9 and the rest of the shelf
 // for v10, and none beats it on both held-out splits (see the header). The growth tilt
 // (1 + 0.4 x clamped 7-day growth) stays too.
 
@@ -639,7 +647,7 @@ export function impliedValue(
 // descent (fixed iterations, fixed learning rate, L2 penalty) on standardised features. The
 // square term is what lets the curve follow the record: the token rate is flat for the first two
 // years and rises steeply after that, which no monotone curve in age alone can say. Unchanged
-// for radar-6: the v9 alternatives (age-bucket curves, bucket-dummy logistic, L2 sweeps) and
+// for radar-7: the v9 alternatives (age-bucket curves, bucket-dummy logistic, L2 sweeps) and
 // v10's gradient-boosted odds (Brier 0.209-0.211 forward, against the logistic's 0.188) all
 // scored worse on held-out Brier.
 
@@ -799,7 +807,7 @@ export function fitWeibull(aged: AgedProtocol[]): { alpha: number; lambda: numbe
 //
 // The held-out tests, computed from the snapshot at run time. The value test fits each model on
 // one half of the live peers and predicts the other half's market caps, on two splits (odd/even
-// by slug, older/newer by tracking age), for radar-6's regression, radar-3's median-ratio model,
+// by slug, older/newer by tracking age), for radar-7's regression, radar-3's median-ratio model,
 // a flat global multiple, and a noise control of random multiples. The odds test fits the
 // logistic curve and the Weibull curve on one half of the aged protocols and scores the other
 // half's token record with the Brier score, for a flat rate, the Weibull with category, the

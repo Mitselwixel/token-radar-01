@@ -1,4 +1,27 @@
-# Build log — token radar (radar-6)
+# Build log — token radar (radar-7)
+
+## 2026-12-03 — radar-7 (v11): fresh-kit re-check, dossier only
+
+- Green light: user 3 Des 16:02 WIB ("Gasss semua yang gratis"), answering the
+  13:00 WIB build ask; also the standing 1 Des 18:08 WIB green light and the
+  30 Nov 22:00 WIB cycle. Dossier-only build on top of radar-6 — no new model
+  family, no re-test of the rejected variants (snapshot unchanged).
+- Fresh-kit re-check (3 Des, kit level 94): snapshot byte-identical
+  (2026-11-14, sha256 42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols); competition.yaml byte-identical (rubric unchanged); harness/
+  scorer versions moved but the scoring criteria did not. The v10 ceiling and
+  chain-dummy trap findings therefore stand on the newest kit — that is the
+  only honest "new" claim of this version.
+- What radar-7 changes: the version label; the header comment (this re-check);
+  the dashboard's validation panel (one re-check line); the detail view's band
+  line (the protocol's rank inside its own TVL band, from the board rows already
+  in the page — median band + peer count were already shown). The fitted core,
+  board.json and the implied values are byte-identical to v10 except the version
+  string; the farm plans are unchanged.
+- Metrics unchanged: held-out Spearman 0.4869 (0.4945 / 0.4792), within-band
+  0.0577, Brier 0.1881 / 0.2128 reverse. Target 0.88 NOT reached — per the hard
+  submit rule (user 3 Des 06:19 WIB) v11 is NOT submitted and NOT bundled.
+  Gate 7/7 and Playwright re-run clean; main.ts twice byte-identical.
 
 ## 2026-12-03 — radar-6 (v10): the rest of the shelf, the chain-dummy trap, and the ceiling
 
