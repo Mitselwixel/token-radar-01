@@ -1,4 +1,67 @@
-# Build log — token radar (radar-9)
+# Build log — token radar (radar-10)
+
+## 2026-12-04 — radar-10 (v14): v13 + turn_x_ath ONLY (M1, round-3 final), saved to the repo
+
+- Order: user 4 Des 11:02 WIB (lanjut ronde demi ronde, simpan yang terbaik)
+  + hasil final ronde 3 (50/50, koordinator selesai 13:01 WIB) — port M1 =
+  v13 + interaksi turn_x_ath SAJA ke repo sebagai radar-10. Build + commit
+  only: NO bundle, NO submit (hard submit rule, user 3 Des 06:19 WIB: no
+  submit below held-out Spearman 0.88; 0.7436 < 0.88).
+- Fresh kit (4 Des, kit level 99, sha256
+  85172bf30f5d8be57643bd200b83a9e8030f5a92ec6f0e41a7ff06e80a3be3be, verified
+  against header x-kit-tarball-sha256): snapshot STILL byte-identical
+  (2026-11-14, sha256 42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols, 40 watchlist); competition.yaml byte-identical (sha256
+  86f07ff7bdbc8699f3afae270c3b4401a198395ec83db05e4109f4616165e188, rubric
+  unchanged); bundle_sha256 identical; harness 95cb9c58 and scorer d53a56c4
+  unchanged since v13.
+- What radar-10 changes: stage 2 gains one regressor, turn_x_ath — the
+  centered product (round-3 builder #133) of the two lagged fields:
+  (logTurnLag31Oct - mean_train) x (logPrice31OctATH - mean_train), the
+  centering means from train only and stored on the fit (interMeans), so a
+  scored protocol uses the same center as its train. Six regressors, four
+  bands, same band-adjust (variant B). Full-fit beta for turn_x_ath -0.0481
+  (beta-std -0.399; negative in 52/52 sweep fits); full-fit betas
+  [1.6486, 0.136, 0.1107, 1.2403, 3.4725, 0.7487, -0.0481]; stage-2 R² train
+  0.388 -> 0.433. This is M1 ONLY: not M3 (v13+turnAth+ddRaw, 0.7567/0.7283
+  — ddRaw rejected, not additive over turnAth: fresh -0.0029, t=-1.03), not
+  +varB #135 (fresh +0.0054 but nested -0.0031, no mechanism — rejected),
+  not the fully-lagged variant. No new frozen field: turn_x_ath derives from
+  the five fields already in lib/signals.ts.
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): two-stage Spearman 0.7583 / 0.7288, mean 0.7436 — exact match
+  with the sweep (#150 replikasi independen, 4 desimal). Radar-4 unchanged at
+  0.4945 / 0.4792, mean 0.4869; Brier 0.1881 / 0.2128 reverse (odds untouched).
+  Fresh 50 random splits: two-stage mean 0.7313, beats radar-4 on 50/50.
+  Nested 5-fold CV (seed 424242): 0.7333 (folds
+  0.8043 / 0.6413 / 0.6443 / 0.7561 / 0.8204). Within-band Spearman: two-stage
+  0.6681 / 0.6463, mean 0.6572 (radar-4: mean 0.0577).
+- Board change: rank-1 is now Sentora Curator ($82,406,424; was Noble
+  $90,082,477); top-10 reshuffled (Sentora Curator, Steakhouse Financial,
+  Noble, Gauntlet, Veda, XION Finance, Nonce Capital, Abstract, RockawayX,
+  Upshift); total implied $2,208,481,825, top-10 $525,261,896; verdicts FARM
+  16 / WATCH 155 / SKIP 27; best farm unchanged (Noble, Veda, XION Finance,
+  BitFi Basis, Manta CeDeFi); rising / new-large / most-likely lists
+  unchanged; Dexs rows 21.
+- Honest limit, stated in the code, the dashboard and the README: turnover,
+  ATH and momentum exist only for protocols that already have a token. A
+  board row has no token yet, so it reads none of them — turnover and ATH
+  imputed at the fitted train median, momentum at 0 — and its order comes
+  from the fitted two-stage applied to TVL, category and growth. The 0.7436
+  is measured on live peers, not on the board; strictly fully-lagged the
+  honest numbers are 0.7184 / 0.7163 / 0.7162. Gap to 0.88: 0.136 (0.149 on
+  fresh splits). Target 0.88 NOT reached — NOT submitted.
+- Verification: main.ts twice byte-identical; gate 7/7 PASS (dossier text
+  63,770 / 65,536); Playwright 18/18 PASS (sandbox check updated to compare
+  the top 3, since radar-10's top is also the regression-alone top: strength
+  0 re-ranks Sentora|Steakhouse|Noble to Sentora|Steakhouse|Gauntlet, reset
+  restores); screenshots retaken 3/3 (180.0 / 234.2 / 153.5 KiB) and visually
+  inspected — board (Sentora Curator #1, radar-10 header), detail (Sentora:
+  stage-1 17.982, stage-2 +0.245, band 4 of 4), filtered Dexs (21 rows);
+  0 curl mentions in the entry files. No API key used or printed in this
+  build; no third-party promotion anywhere. /tmp was 99% full again
+  (7.6 MB free), so the Playwright check ran with TMPDIR under the workspace,
+  as in the radar-9 save.
 
 ## 2026-12-04 — radar-9 (v13): two-stage (B) fully-lagged #75, saved to the repo
 

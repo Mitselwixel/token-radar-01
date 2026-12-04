@@ -1,7 +1,9 @@
 // Frozen per-protocol market signals, as of the snapshot date 2026-11-14.
 //
-// Five fields the two-stage model (radar-9) reads, frozen here so the entry is a
-// pure function of the snapshot plus this table (no network at run time):
+// Five fields the two-stage model (radar-10) reads, frozen here so the entry is a
+// pure function of the snapshot plus this table (no network at run time). The model's
+// sixth stage-2 feature, turn_x_ath, is derived from the first two fields (their
+// centered product, means from train), so no sixth frozen field is needed:
 //   logTurnLag31Oct — log(24h volume / market cap) at 31 Oct 2026, the last
 //     market_chart point on or before that date (builder 08 lagged; the 14 Nov
 //     turnover is gone — it carried -log(market cap) against the signal);
@@ -21,7 +23,7 @@
 // built from category TVL, so most board rows carry a real one. Coverage on the
 // live peers: turnover-lagged 110, ATH-lagged 111, momentum 109, catLOO 109,
 // RSI 111 of 113 (the missing ones are imputed, as above).
-// Values are full precision: the held-out replication (Spearman 0.7420 / 0.6900)
+// Values are full precision: the held-out replication (Spearman 0.7583 / 0.7288)
 // is rank-based, and rounding could flip a near-tie.
 
 export const SIGNALS_AS_OF = '2026-11-14';
