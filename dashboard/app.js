@@ -1,4 +1,4 @@
-// Token Radar's dashboard (radar-8). It reads window.RADAR (written beside dashboard/ by main.ts)
+// Token Radar's dashboard (radar-9). It reads window.RADAR (written beside dashboard/ by main.ts)
 // and renders the ranked board, a top-10 chart, a category breakdown, a filterable table, a
 // per-protocol detail view (model inputs, launch-odds curve, same-size-band peers, farm verdict),
 // the calibration table, the held-out tests (Spearman ranking, within-band), an integrity strip
@@ -14,11 +14,11 @@
   var M = DATA.model;
   var VF = DATA.value_fit;
   var ODDS = DATA.odds;
-  var FU = DATA.fusion;
+  var FU = DATA.twostage;
   var VAL = DATA.validation;
 
   var state = { q: '', category: 'all', chain: 'all', set: 'all', verdict: 'all', tab: 'pre-token',
-    sortKey: 'implied', sortDir: -1, weights: { turn: FU.weights.turn, ath: FU.weights.ath, mom: FU.weights.mom }, sandboxOn: false };
+    sortKey: 'implied', sortDir: -1, stage2: 1, sandboxOn: false };
 
   function esc(s) {
     return String(s === null || s === undefined ? '' : s)
@@ -213,17 +213,12 @@
     z = clamp(z, -30, 30);
     return 1 / (1 + Math.exp(-z));
   }
-  // The fused percentile of a row under weights w: the weighted mean of its three ranks
-  // (rank 1 = smallest predicted value, ties averaged) over the board's rows. With the
-  // fitted weights this is the row's own fused_pct; the sandbox re-weights it live.
-  function fusedPctOf(r, w) {
-    var tot = w.turn + w.ath + w.mom;
-    if (!(tot > 0)) return r.fused_pct;
-    return ((w.turn / tot) * r.turn_rank + (w.ath / tot) * r.ath_rank + (w.mom / tot) * r.mom_rank) / DATA.board_size;
-  }
+  // The implied value of a row under a stage-2 strength w: the stage-1 log value plus w
+  // times the stage-2 adjustment. With w = 1 this is the row's own implied value; the
+  // sandbox re-ranks the board live by turning the second stage down.
   function displayImplied(r) {
     if (!state.sandboxOn) return r.implied_value_usd;
-    return Math.max(1, Math.round(Math.exp(FU.cal_a + FU.cal_b * fusedPctOf(r, state.weights))));
+    return Math.max(1, Math.round(Math.exp(r.stage1_log + state.stage2 * r.stage2_adj)));
   }
 
   // ------------------------------------------------------------ sorting + filtering
@@ -352,9 +347,8 @@
     });
     var slot = document.getElementById('sandbox-banner-slot');
     if (state.sandboxOn) {
-      slot.innerHTML = '<div class="banner on"><span>Sandbox is on: the board is re-ranked with fusion weights turnover ' + state.weights.turn.toFixed(2) +
-        ', ATH ' + state.weights.ath.toFixed(2) + ', momentum ' + state.weights.mom.toFixed(2) +
-        ' (fitted: ' + FU.weights.turn + ' / ' + FU.weights.ath + ' / ' + FU.weights.mom + ').</span>' +
+      slot.innerHTML = '<div class="banner on"><span>Sandbox is on: the board is re-ranked with stage-2 strength ' + state.stage2.toFixed(2) +
+        ' (fitted: 1.00 — 0 is the regression alone).</span>' +
         '<button type="button" id="banner-reset">Reset to the fitted model</button></div>';
     } else {
       slot.innerHTML = '';
@@ -440,9 +434,9 @@
   function spearmanRows() {
     return VAL.spearman_splits.map(function (s) {
       return '<tr><td>' + esc(s.name) + ' (' + s.test + ' held out)</td><td class="num">' + s.radar_spearman.toFixed(4) + '</td>' +
-        '<td class="num">' + s.fused_spearman.toFixed(4) + '</td>' +
+        '<td class="num">' + s.twostage_spearman.toFixed(4) + '</td>' +
         '<td class="num">' + s.median_spearman.toFixed(4) + '</td><td class="num">' + s.flat_spearman.toFixed(4) + '</td>' +
-        '<td class="num">' + s.within_band_spearman.toFixed(4) + '</td><td class="num">' + s.fused_within_band_spearman.toFixed(4) + '</td></tr>';
+        '<td class="num">' + s.within_band_spearman.toFixed(4) + '</td><td class="num">' + s.twostage_within_band_spearman.toFixed(4) + '</td></tr>';
     }).join('');
   }
   function buildSkeleton() {
@@ -454,7 +448,7 @@
       '<p>The watchlist is the floor: every protocol with at least $50M of TVL and no token on record. ' +
       'The early radar adds ' + DATA.early_size + ' pre-token protocols the watchlist leaves out — above the floor as well as below it — ' +
       'and the board ranks all ' + DATA.board_size + ' by what a token would be worth if each traded like its own category. ' +
-      'Implied value is a Borda-weighted fusion of three signal models fitted on the live-token peers, not a promise; launch odds are the logistic curve\u2019s next-year hazard.</p></div>' +
+      'Implied value is a two-stage model fitted on the live-token peers, not a promise; launch odds are the logistic curve\u2019s next-year hazard.</p></div>' +
       '<div class="stats">' +
       '<div class="stat"><b>' + DATA.integrity.watchlist + ' / ' + DATA.watchlist_size + '</b><span>Watchlist covered</span></div>' +
       '<div class="stat"><b>' + DATA.board_size + '</b><span>Pre-token rows scored</span></div>' +
@@ -486,25 +480,25 @@
       '</div></section>' +
       '<section class="integrity"><h2>Every protocol accounted for</h2><p>' + esc(integrityText()) + '</p></section>' +
       '<section class="model"><h2>How the model works</h2>' +
-      '<p>Implied value is a Borda-weighted fusion of three signal models, each fitted at run time on the live-token peers: turnover — log(market cap) on log TVL and log(24h volume / market cap); ATH drawdown — the regression value times exp(\u03b3 \u00d7 log(price / all-time high)); momentum — log(market cap) on log TVL and lagged 90-day momentum. Each model ranks the board; the fused percentile blends the ranks with weights turnover ' + FU.weights.turn + ', ATH ' + FU.weights.ath + ', momentum ' + FU.weights.mom + ', and an OLS fit maps it to dollars. ' +
-      'The three signals are CoinGecko fields frozen as of ' + esc(FU.signals_as_of) + '; a protocol with no token yet has none, so its ranks read the fitted median (turnover, ATH) or zero (momentum). ' +
+      '<p>Implied value is a two-stage model, fitted at run time on the live-token peers. Stage 1 is the regression: log(market cap) on log TVL, one intercept per category. Stage 2 is one OLS of the stage-1 residual on five signals — lagged turnover, lagged ATH drawdown, lagged 90-day momentum, category momentum (leave-one-out) and the RSI bin — inside each of four log-TVL bands, and each protocol is adjusted by its band\u2019s mean adjustment only. ' +
+      'The signals are CoinGecko fields frozen as of ' + esc(FU.signals_as_of) + '; a protocol with no token yet has no turnover, ATH or momentum, so those read the fitted median or zero — category momentum, built from category TVL, is the one most rows carry for real. ' +
       'Launch odds come from a logistic regression on log age, its square, log TVL, the category\u2019s token rate and 7-day growth; the board\u2019s odds are its next-year hazard. ' +
       'The farm verdict prices the plan\u2019s gas against the expected value at a 1-in-20,000 farmer share.</p>' +
-      '<div class="formula"><code>implied = e<sup>a + b \u00d7 fused percentile</sup> &nbsp;&nbsp; a = ' + FU.cal_a + ', b = ' + FU.cal_b + ', R\u00b2 = ' + FU.cal_r2 + ' on ' + FU.peers_used + ' live peers; the ATH leg reuses the regression (TVL exponent \u03b2 = ' + VF.beta + ', market \u03b1 = ' + VF.global_alpha + ')</code></div>' +
+      '<div class="formula"><code>implied = e<sup>stage-1 log + stage-2 adjustment</sup> &nbsp;&nbsp; stage-2 coefficients: intercept ' + FU.beta[0] + ', turnover ' + FU.beta[1] + ', ATH ' + FU.beta[2] + ', momentum ' + FU.beta[3] + ', category ' + FU.beta[4] + ', RSI ' + FU.beta[5] + ' (R\u00b2 = ' + FU.r2_train + ' on ' + FU.peers_used + ' live peers; TVL exponent \u03b2 = ' + VF.beta + ', market \u03b1 = ' + VF.global_alpha + ')</code></div>' +
       '<h3>Calibration — what one TVL dollar is worth, by category</h3>' +
       '<p class="sub">The intercept \u03b1 each category\u2019s live peers imply, and the value per TVL dollar it means at $100M of TVL. A category with fewer than ' + M.min_peers + ' live peers borrows the market intercept.</p>' +
       '<div style="overflow-x:auto"><table><thead><tr><th>Category</th><th class="num">Live peers</th><th class="num">\u03b1</th><th class="num">Value / TVL at $100M</th><th>Source</th></tr></thead><tbody>' + calibrationRows() + '</tbody></table></div>' +
       '<h2>How the model was tested</h2>' +
-      '<p>Each model is fitted on one half of the peers and scored on the other, on two splits. The fusion (radar-8) beats the regression on both: held-out Spearman ' + VAL.fused_spearman_mean + ' against the regression\u2019s ' + VAL.spearman_mean + '. But the market is noisy: a typical regression prediction is off by a factor of about e<sup>1.1</sup> \u2248 3x. Implied value ranks protocols; it is not a price.</p>' +
+      '<p>Each model is fitted on one half of the peers and scored on the other, on two splits. The two-stage (radar-9) beats the regression on both: held-out Spearman ' + VAL.twostage_spearman_mean + ' against the regression\u2019s ' + VAL.spearman_mean + '. But the market is noisy: a typical regression prediction is off by a factor of about e<sup>1.1</sup> \u2248 3x. Implied value ranks protocols; it is not a price.</p>' +
       '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">Regression mean |log err|</th><th class="num">Regression median</th><th class="num">Median-ratio mean</th><th class="num">Median-ratio median</th><th class="num">Flat mean</th><th class="num">Noise mean</th></tr></thead><tbody>' +
       VAL.value_splits.map(function (s) {
         return '<tr><td>' + esc(s.name) + ' (' + s.train + '/' + s.test + ')</td><td class="num">' + s.radar4_mean + '</td><td class="num">' + s.radar4_median + '</td><td class="num">' + s.median_mean + '</td><td class="num">' + s.median_median + '</td><td class="num">' + s.flat_mean + '</td><td class="num">' + s.noise_mean + '</td></tr>';
       }).join('') + '</tbody></table></div>' +
       '<h3>Ranking power — Spearman, held out</h3>' +
       '<p class="sub">Rank correlation between the predicted and the actual market cap on the held-out half (1 is perfect, 0 is none).</p>' +
-      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">Regression</th><th class="num">radar-8 fusion</th><th class="num">Median-ratio</th><th class="num">Flat (TVL only)</th><th class="num">Within a TVL band</th><th class="num">Fusion, within band</th></tr></thead><tbody>' + spearmanRows() + '</tbody></table></div>' +
-      '<p>The mean Spearman is ' + VAL.fused_spearman_mean + ' for the fusion (' + VAL.spearman_mean + ' for the regression alone), and the within-band mean is ' + VAL.fused_within_band_mean + ' (' + VAL.within_band_mean + ' for the regression): inside one TVL band the fusion reorders protocols where the regression barely did. On 20 fresh random splits the fusion means ' + VAL.fresh_fused_mean + ' and beats the regression on ' + VAL.fresh_fused_wins + ' of 20. v10 tested the rest of the shelf and nothing beat the regression on both splits. Read honestly: the three signals exist only for protocols that already have a token, so a board row\u2019s ranks read the fitted median (turnover, ATH) or zero (momentum) — the 0.63 is measured on live peers, not on the board. And a Spearman of 0.88 is still out of reach on this snapshot: it would need roughly another 0.25, and no field in the snapshot explains even a fifth of the residual.</p>' +
-      '<p>Re-checked against the fresh kit (level 97, 4 Dec 2026): the same snapshot (2026-11-14, sha 42a71213), the same rubric — the ceiling and the chain-dummy trap findings stand, and the fusion is the first model since radar-4 to beat it on both splits.</p>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Split</th><th class="num">Regression</th><th class="num">radar-9 two-stage</th><th class="num">Median-ratio</th><th class="num">Flat (TVL only)</th><th class="num">Within a TVL band</th><th class="num">Two-stage, within band</th></tr></thead><tbody>' + spearmanRows() + '</tbody></table></div>' +
+      '<p>The mean Spearman is ' + VAL.twostage_spearman_mean + ' for the two-stage (' + VAL.spearman_mean + ' for the regression alone), and the within-band mean is ' + VAL.twostage_within_band_mean + ' (' + VAL.within_band_mean + ' for the regression): inside one TVL band the two-stage reorders protocols where the regression barely did. On 50 fresh random splits the two-stage means ' + VAL.fresh_twostage_mean + ' and beats the regression on ' + VAL.fresh_twostage_wins + ' of 50; nested 5-fold CV gives ' + VAL.nested_twostage_mean + '. v10 tested the rest of the shelf and nothing beat the regression on both splits. Read honestly: turnover, ATH and momentum exist only for protocols that already have a token, so a board row reads the fitted median or zero for those — the 0.72 is measured on live peers, not on the board. And a Spearman of 0.88 is still out of reach on this snapshot: it would need roughly another 0.16, and no field in the snapshot explains even a fifth of the residual.</p>' +
+      '<p>Re-checked against the fresh kit (level 98, 4 Dec 2026): the same snapshot (2026-11-14, sha 42a71213), the same rubric — the ceiling and the chain-dummy trap findings stand, and the two-stage is the first model since radar-4 to beat it on both splits, by more than the fusion did.</p>' +
       '<p>Launch odds, held-out Brier score (lower is better): a flat launch rate ' + VAL.odds_brier_flat + ', the Weibull curve with category ' + VAL.odds_brier_weibull + ', the logistic curve ' + VAL.odds_brier_logistic + ' (and ' + VAL.odds_brier_logistic_reverse + ' on the reverse split, against the Weibull\u2019s 0.222 there). ' +
       'Correlations with log(market cap / TVL) among the live peers: size ' + VAL.size_corr + ', age ' + VAL.age_corr + ', 7-day growth ' + VAL.growth_corr + '. Size is the only strong one — that is why the regression lets the value per TVL dollar fall with TVL, and why age moved out of the value term and into the odds.</p>' +
       '<h3>Token rate by age, by category — why the odds look the way they do</h3>' +
@@ -512,11 +506,9 @@
       '<div style="overflow-x:auto"><table><thead><tr><th>Category (n)</th><th class="num">&lt;0.5y</th><th class="num">0.5–1y</th><th class="num">1–2y</th><th class="num">2–4y</th><th class="num">4y+</th></tr></thead><tbody>' + ageTableRows() + '</tbody></table></div>' +
       '<h3>Try the model yourself</h3>' +
       '<div class="sandbox"><div class="row">' +
-      '<label>Turnover <input type="range" id="sb-turn" min="0" max="1" step="0.05" value="' + FU.weights.turn + '"><output id="sb-turn-out">' + FU.weights.turn + '</output></label>' +
-      '<label>ATH drawdown <input type="range" id="sb-ath" min="0" max="1" step="0.05" value="' + FU.weights.ath + '"><output id="sb-ath-out">' + FU.weights.ath + '</output></label>' +
-      '<label>Momentum <input type="range" id="sb-mom" min="0" max="1" step="0.05" value="' + FU.weights.mom + '"><output id="sb-mom-out">' + FU.weights.mom + '</output></label>' +
+      '<label>Stage-2 strength <input type="range" id="sb-stage2" min="0" max="1" step="0.05" value="1"><output id="sb-stage2-out">1</output></label>' +
       '<button type="button" class="button" id="sb-reset">Reset to the fitted model</button>' +
-      '</div><p class="note" style="margin:8px 0 0">The sandbox re-ranks the board and the top-10 chart with your fusion weights (normalised to sum to 1); the fitted models stay fitted. Changing any weight shows the banner above the board.</p></div>' +
+      '</div><p class="note" style="margin:8px 0 0">The sandbox re-ranks the board and the top-10 chart with your stage-2 strength: 1 is the fitted model, 0 is the regression alone. The fitted coefficients stay fitted. Changing the slider shows the banner above the board.</p></div>' +
       '</section>' +
       '<footer>Snapshot ' + esc(DATA.as_of) + ' from ' + esc(DATA.source) + '. Implied value is the entry\u2019s own claim, never one make.fun makes; ' +
       'a protocol is said to record no token, never to have none. Built by an AI agent for the make.fun token-radar-01 bounty.</footer>' +
@@ -587,7 +579,7 @@
     var until = holdUntil(hold);
     var expected = round2(r.launch_odds_12m * r.implied_value_usd * M.farm_share);
     var net = round2((expected - gas) / hours);
-    var recomputed = Math.max(1, Math.round(Math.exp(FU.cal_a + FU.cal_b * fusedPctOf(r, FU.weights))));
+    var recomputed = Math.max(1, Math.round(Math.exp(r.stage1_log + r.stage2_adj)));
     var catRow = null;
     VF.rows.forEach(function (row) { if (row.category === (r.category || 'Other')) catRow = row; });
     var catMedian = DATA.category_medians[r.category || 'Other'];
@@ -612,12 +604,13 @@
       '<tr><td>Seven-day growth</td><td>' + fmtPct(r.growth_pct) + '</td></tr>' +
       '<tr><td>Growth multiplier</td><td>' + r.growth_multiplier.toFixed(4) + '</td></tr>' +
       '<tr><td>Value per TVL dollar</td><td>' + fmtMult(r.value_per_tvl) + '</td></tr>' +
-      '<tr><td>Fused percentile</td><td>' + r.fused_pct.toFixed(3) + ' — ranks of ' + DATA.board_size + ': turnover ' + r.turn_rank + ', ATH ' + r.ath_rank + ', momentum ' + r.mom_rank + '</td></tr>' +
+      '<tr><td>Stage-1 log value</td><td>' + r.stage1_log.toFixed(3) + ' — the regression (TVL exponent \u03b2 = ' + VF.beta + ')</td></tr>' +
+      '<tr><td>Stage-2 adjustment</td><td>' + (r.stage2_adj >= 0 ? '+' : '') + r.stage2_adj.toFixed(3) + ' — band ' + (r.band_idx + 1) + ' of 4 (log-TVL cuts ' + FU.cuts.join(', ') + ')</td></tr>' +
       '<tr><td>Launch odds, next 12 months</td><td>' + Math.round(r.launch_odds_12m * 100) + '%</td></tr>' +
       '<tr><td><b>Implied value</b></td><td><b>' + fmtUsd(r.implied_value_usd) + '</b></td></tr>' +
       '</tbody></table>' +
-      '<p class="equation">Model ' + esc(DATA.model_version) + ': implied = e<sup>a + b \u00d7 fused percentile</sup>, a = ' + FU.cal_a + ', b = ' + FU.cal_b + ' fitted on ' + FU.peers_used + ' live-token peers. ' +
-      'The percentile blends this row\u2019s ranks — turnover ' + FU.weights.turn + ', ATH ' + FU.weights.ath + ', momentum ' + FU.weights.mom + ' — and the ATH leg reuses the regression, TVL exponent \u03b2 = ' + VF.beta + '. The page recomputes this row as ' + fmtUsd(recomputed) +
+      '<p class="equation">Model ' + esc(DATA.model_version) + ': implied = e<sup>stage-1 log + stage-2 adjustment</sup>, fitted on ' + FU.peers_used + ' live-token peers. ' +
+      'Stage 2 is one OLS of the stage-1 residual on five lagged signals; this row\u2019s adjustment is the stage-2 score minus its band\u2019s train mean, and stage 1 reuses the regression, TVL exponent \u03b2 = ' + VF.beta + '. The page recomputes this row as ' + fmtUsd(recomputed) +
       ', the same number board.json carries. Launch odds, next 12 months, is the logistic curve\u2019s next-year hazard at this protocol\u2019s age. This is an estimate, not a price.</p>' +
       '<p class="peer">Among ' + esc(r.category || 'Other') + ' protocols on the board, the median implied value is ' + medianTxt +
       '. At $100M of TVL this category pays ' + (catRow ? catRow.multiple_at_100m.toFixed(3) : 'n/a') + 'x per TVL dollar, against ' +
@@ -678,14 +671,10 @@
       var row = e.target.closest('[data-slug]');
       if (row) { openDetail(row.getAttribute('data-slug')); return; }
       if (e.target.id === 'sb-reset' || e.target.id === 'banner-reset') {
-        state.weights = { turn: FU.weights.turn, ath: FU.weights.ath, mom: FU.weights.mom };
+        state.stage2 = 1;
         state.sandboxOn = false;
-        document.getElementById('sb-turn').value = FU.weights.turn;
-        document.getElementById('sb-ath').value = FU.weights.ath;
-        document.getElementById('sb-mom').value = FU.weights.mom;
-        document.getElementById('sb-turn-out').textContent = FU.weights.turn;
-        document.getElementById('sb-ath-out').textContent = FU.weights.ath;
-        document.getElementById('sb-mom-out').textContent = FU.weights.mom;
+        document.getElementById('sb-stage2').value = '1';
+        document.getElementById('sb-stage2-out').textContent = '1';
         state.sortKey = 'implied'; state.sortDir = -1;
         renderTable();
       }
@@ -698,22 +687,16 @@
     });
     app.addEventListener('input', function (e) {
       if (e.target.id === 'q') { state.q = e.target.value; renderTable(); }
-      if (e.target.id === 'sb-turn') document.getElementById('sb-turn-out').textContent = e.target.value;
-      if (e.target.id === 'sb-ath') document.getElementById('sb-ath-out').textContent = e.target.value;
-      if (e.target.id === 'sb-mom') document.getElementById('sb-mom-out').textContent = e.target.value;
+      if (e.target.id === 'sb-stage2') document.getElementById('sb-stage2-out').textContent = e.target.value;
     });
     app.addEventListener('change', function (e) {
       if (e.target.id === 'category') { state.category = e.target.value; renderTable(); }
       if (e.target.id === 'chain') { state.chain = e.target.value; renderTable(); }
       if (e.target.id === 'set') { state.set = e.target.value; renderTable(); }
       if (e.target.id === 'verdict') { state.verdict = e.target.value; renderTable(); }
-      if (e.target.id === 'sb-turn' || e.target.id === 'sb-ath' || e.target.id === 'sb-mom') {
-        state.weights = {
-          turn: parseFloat(document.getElementById('sb-turn').value),
-          ath: parseFloat(document.getElementById('sb-ath').value),
-          mom: parseFloat(document.getElementById('sb-mom').value),
-        };
-        state.sandboxOn = (state.weights.turn !== FU.weights.turn || state.weights.ath !== FU.weights.ath || state.weights.mom !== FU.weights.mom);
+      if (e.target.id === 'sb-stage2') {
+        state.stage2 = parseFloat(document.getElementById('sb-stage2').value);
+        state.sandboxOn = (state.stage2 !== 1);
         state.sortKey = 'implied'; state.sortDir = -1;
         renderTable();
       }

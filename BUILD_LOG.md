@@ -1,4 +1,65 @@
-# Build log — token radar (radar-8)
+# Build log — token radar (radar-9)
+
+## 2026-12-04 — radar-9 (v13): two-stage (B) fully-lagged #75, saved to the repo
+
+- Order: user 4 Des 11:02 WIB (lanjut ronde demi ronde, lapor tiap ronde) +
+  janji laporan interim ronde 2 — port the best variant of the 50-builder
+  sweep (round 2) to the repo as radar-9. Build + commit only: NO bundle, NO
+  submit (hard submit rule, user 3 Des 06:19 WIB: no submit below held-out
+  Spearman 0.88).
+- Fresh kit (4 Des, kit level 98, sha256
+  65931133d9cca066536fd2609256f8755ee99c056bc68fe196a2bd1b64a3b1f0, verified
+  against header x-kit-tarball-sha256): snapshot STILL byte-identical
+  (2026-11-14, sha256 42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols); competition.yaml byte-identical (rubric unchanged);
+  bundle_sha256 identical; harness/scorer versions moved, scoring criteria
+  did not.
+- What radar-9 changes: the model is the two-stage (B) fully-lagged #75
+  (sweep round 2, replicated independently by #150 exactly to 4 decimals):
+  stage 1 is the regression (log market cap on log TVL, one intercept per
+  category); stage 2 is one OLS of the stage-1 residual on five lagged
+  signals — turnover (log 24h volume / market cap, lagged to 31 Oct 2026),
+  ATH drawdown (log price / ATH, lagged to 31 Oct), lagged 90-day momentum,
+  category momentum (leave-one-out) and the RSI bin — inside four log-TVL
+  bands (cuts = train quartiles of logTVL), each protocol adjusted by its
+  band's mean adjustment only. Fully-lagged = no 14 Nov price anywhere. The
+  signals are CoinGecko fields frozen as of 2026-11-14 in lib/signals.ts
+  (turnover 110, ATH 111, momentum 109, catLOO 109, RSI 111 of the 113 live
+  peers; board rows carry catLOO for real on 167 of 198). The board's implied
+  value is exp(stage-1 log + stage-2 adjustment); board.json rows carry
+  unrounded stage1_log / stage2_adj / band_idx so the page recomputes implied
+  value to the dollar. The dashboard's model text, Spearman table (new
+  two-stage column), validation prose, detail view (stage-1 log / stage-2
+  adjustment / band, two-stage equation, page recomputation) and sandbox
+  (single stage-2 strength slider, live re-rank; 0 = regression alone) all
+  describe the two-stage; the dossier text stays under the 65,536-byte cap
+  (63,696).
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): two-stage Spearman 0.7420 / 0.6900, mean 0.7160 — exact match
+  with the sweep. Radar-4 unchanged at 0.4945 / 0.4792, mean 0.4869; Brier
+  0.1881 / 0.2128 reverse (odds untouched). Fresh 50 random splits: two-stage
+  mean 0.6970, beats radar-4 on 49/50. Nested 5-fold CV (seed 424242):
+  0.7005. Within-band Spearman: two-stage 0.6522 / 0.5984, mean 0.6253
+  (radar-4: -0.0495 / 0.1648, mean 0.0577).
+- Board change: rank-1 is now Noble ($90,082,477); top-10 reshuffled
+  (Noble, Sentora Curator, Steakhouse Financial, Gauntlet, Veda, XION
+  Finance, Nonce Capital, Abstract, RockawayX, Upshift); best farm now
+  Noble, Veda, XION Finance, BitFi Basis, Manta CeDeFi; rising / new-large /
+  most-likely lists unchanged.
+- Honest limit, stated in the code, the dashboard and the README: turnover,
+  ATH and momentum exist only for protocols that already have a token. A
+  board row has no token yet, so it reads none of them — turnover and ATH
+  imputed at the fitted train median, momentum at 0 — and its order comes
+  from the fitted two-stage applied to TVL, category and growth. The 0.7160
+  is measured on live peers, not on the board. Target 0.88 NOT reached — NOT
+  submitted.
+- Verification: main.ts twice byte-identical; gate 7/7 PASS (dossier text
+  63,696 / 65,536); Playwright 18/18 PASS (functional check updated for the
+  new best-farm list and the stage-2 sandbox; sandbox verified to re-rank
+  live: Noble → Sentora Curator at strength 0, reset restores Noble);
+  screenshots retaken 3/3 (all < 512 KiB) and visually inspected; 0 curl
+  mentions in the entry files. No API key used or printed in this build; no
+  third-party promotion anywhere.
 
 ## 2026-12-04 — radar-8 (v12): Borda-weighted fusion #33, saved to the repo
 
