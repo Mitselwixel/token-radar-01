@@ -1,4 +1,83 @@
-# Build log — token radar (radar-11)
+# Build log — token radar (radar-12)
+
+## 2026-12-04 — radar-12 (v16): round-5 final assembly (variant CS), saved to the repo
+
+- Order: user 4 Des 11:02 WIB (lanjut ronde demi ronde, simpan yang terbaik)
+  + hasil final ronde 5 (50/50, builder #250) + rekomendasi #250 — port v16
+  varian (CS) = v15 + accDistResid (#201) + coupling217_spear (#217) ke repo
+  sebagai radar-12. Build + commit only: NO bundle, NO submit (hard submit
+  rule, user 3 Des 06:19 WIB: no submit below held-out Spearman 0.88;
+  0.8174 < 0.88).
+- Fresh kit (4 Des, kit level 103, sha256
+  c42adfd70d2b18212fb4d16afeb8ed27ff246c75d217ea2242ec76190ef3b81b, verified
+  against header x-kit-tarball-sha256 — tarball BARU vs kit v14/v15
+  (85172bf3..., level 99): level naik 99 -> 103, tapi snapshot STILL
+  byte-identical (2026-11-14, sha256
+  42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols, 40 watchlist); competition.yaml byte-identical (sha256
+  86f07ff7bdbc8699f3afae270c3b4401a198395ec83db05e4109f4616165e188, rubric
+  unchanged). Jadi bump kit hanya harness/scorer, bukan data.
+- What radar-12 changes: stage 2 gains two orthogonal regressors (the 7th
+  and 8th) on top of the unchanged v15 stage 1 (gamma fit-all 0.419,
+  stage-1 R² 0.337): accDistResid (#201), the OLS residual of accDist (share
+  of 90-day volume on up-days, 3 Aug-31 Oct 2026) on [1, logTurnLag31Oct,
+  logMcap31], fit on train only — a suppressor (beta fit-all -1.0695,
+  negative on 46/52 sweep fits; the raw split alone scores ~0) — and
+  coupling217_spear (#217), the Spearman correlation of daily log TVL
+  changes vs daily log-returns over the same lagged 90 days, used raw
+  (beta fit-all +1.7699, positive on 52/52 sweep fits). Two new frozen
+  fields in lib/accdist217.ts (generated from the same caches the sweep
+  used): accDist (105/113 peers, nAD >= 70) and couplingSpear (106/113,
+  n >= 30 pairs); a board row reads the fitted train median for both.
+  Full-fit stage-2 betas [0.8009, 0.1061, 0.1571, 1.0097, 1.9983, 0.7885,
+  -0.0545, -1.0695, 1.7699]; stage-2 R² train 0.489 (was 0.397 — the two
+  signals explain real residual variance). The two signals are nearly
+  uncorrelated (rank -0.14 / -0.18 per split), so the gain is almost
+  additive (+0.0145 + +0.0201 vs +0.0324 actual). Rejected on top of the
+  assembly: CSH (+CHRM #219, headline down -0.0087, failed all four
+  confirmations), CSA (+turnAccel #231, headline +0.0023 noise, failed
+  fresh standar and nested-10) and CSHA (headline down -0.0124).
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): two-stage Spearman 0.8452 / 0.7896, mean 0.8174 — exact
+  match with the sweep (#250, 4 desimal). Radar-4 unchanged at 0.4945 /
+  0.4792, mean 0.4869; Brier 0.1881 / 0.2128 reverse (odds untouched).
+  Fresh 50 random splits: two-stage mean 0.7840, beats radar-4 on 50/50;
+  fresh 50 with a new seed: 0.7845. Nested 5-fold CV (seed 424242): 0.8095
+  (folds 0.8310 / 0.7974 / 0.7401 / 0.8317 / 0.8475); nested 10-fold:
+  0.8222. Within-band Spearman: two-stage 0.7435 / 0.6710, mean 0.7073
+  (radar-4: mean 0.0577). s1 0.8452 is the highest fixed-split number of
+  the program so far.
+- Board change: rank-1 is still Sentora Curator but $207,135,871 (was
+  $221,341,902 — the two new signals re-rank the big Risk Curators down);
+  top-10 now Sentora Curator, Steakhouse Financial, Gauntlet, Veda, Nonce
+  Capital, Upshift, RockawayX, Bittensor dTAO, USDD, Noble; total implied
+  $2,313,117,657, top-10 $913,744,742; verdicts FARM 23 / WATCH 139 /
+  SKIP 36; best farm now Veda, Steakhouse Financial, USDD, BitFi Basis,
+  Sentora Curator; rising / new-large / most-likely lists unchanged; Dexs
+  rows 21.
+- Honest limit, stated in the code, the dashboard and the README: turnover,
+  ATH, momentum, the volume split and the TVL-price coupling exist only
+  for protocols that already have a token. A board row has no token yet, so
+  it reads none of them — turnover, ATH, 90-day turnover, 31 Oct market
+  cap, accDist and couplingSpear imputed at the fitted train median,
+  momentum at 0 — and its order comes from the fitted two-stage applied to
+  TVL, category and growth. The 0.8174 is measured on live peers, not on
+  the board. The fully-lagged ablation passed (a contemporary coupling
+  placebo scores BELOW the lagged assembly on every scheme), so the gain
+  is not leakage — but 0.8174 is still 0.0626 short of 0.88 (0.0960 on
+  fresh splits). Target 0.88 NOT reached — NOT submitted.
+- Verification: main.ts twice byte-identical; gate 7/7 PASS (dashboard
+  64,667 bytes; dossier text 64,869 / 65,536); Playwright 18/18 PASS
+  (sandbox check compares the top 10, since radar-12's top 3 are also the
+  regression-alone top 3: strength 0 re-ranks the top 10 at position 5 —
+  Nonce Capital vs USDD — reset restores); screenshots retaken 3/3
+  (175.8 / 225.7 / 152.1 KiB) and visually inspected — board (Sentora
+  Curator #1 $207.1M, radar-12 header), detail (Sentora: stage-1 19.052,
+  stage-2 +0.097, band 4 of 4, gamma 0.419), filtered Dexs (21 rows);
+  0 curl mentions in the entry code files. No API key used or printed in
+  this build; no third-party promotion anywhere. Playwright ran with
+  TMPDIR under the workspace, as in the radar-9/radar-10/radar-11 saves
+  (/tmp fills up otherwise).
 
 ## 2026-12-04 — radar-11 (v15): round-4 final assembly (variant c), saved to the repo
 
