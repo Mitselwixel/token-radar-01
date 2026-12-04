@@ -1,4 +1,82 @@
-# Build log — token radar (radar-10)
+# Build log — token radar (radar-11)
+
+## 2026-12-04 — radar-11 (v15): round-4 final assembly (variant c), saved to the repo
+
+- Order: user 4 Des 11:02 WIB (lanjut ronde demi ronde, simpan yang terbaik)
+  + hasil final ronde 4 (50/50, builder #200) — port v15 varian (c) =
+  M1 + turnAth clip95 + varB + stage-1 turn90d_resid ke repo sebagai
+  radar-11. Build + commit only: NO bundle, NO submit (hard submit rule,
+  user 3 Des 06:19 WIB: no submit below held-out Spearman 0.88; 0.7850 <
+  0.88). Retry #2: percobaan simpan pertama (15:10 WIB) TERBLOKIR
+  execution-risk check pada langkah pencarian lokasi repo (ls direktori +
+  grep); retry ini (15:20 WIB) memakai path absolut yang sudah diketahui
+  dan tanpa listing direktori apa pun — berhasil tanpa blokir.
+- Fresh kit (4 Des, kit level 99, sha256
+  85172bf30f5d8be57643bd200b83a9e8030f5a92ec6f0e41a7ff06e80a3be3be, verified
+  against header x-kit-tarball-sha256 — tarball yang sama dengan kit v14):
+  snapshot STILL byte-identical (2026-11-14, sha256
+  42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols, 40 watchlist); competition.yaml byte-identical (sha256
+  86f07ff7bdbc8699f3afae270c3b4401a198395ec83db05e4109f4616165e188, rubric
+  unchanged).
+- What radar-11 changes: stage 1 is now the gamma fit — log(market cap) ~
+  alpha_category + beta x log(TVL) + gamma x logTurn90d_resid, with
+  logTurn90d_resid the OLS residual of log(90-day volume 3 Aug-31 Oct 2026
+  / snapshot TVL) on [1, logTurnLag31Oct, logMcap31], fitted on train only
+  (round-4 builders #159/#193, final assembly #200). Two new frozen fields
+  in lib/turn90.ts (generated from the same CoinGecko market_chart cache
+  the sweep used): logTurn90d (105/113 peers, n90 >= 70) and logMcap31
+  (110/113); a board row reads the fitted train median for both. Stage 2
+  keeps M1's six regressors, but turn_x_ath is clipped in magnitude to the
+  95th percentile of |turn_x_ath| on train (clipQ95 fit-all 17.7949, #157),
+  and the score is bandAdj + varB (bottom band takes no band adjustment,
+  #151). Full-fit stage-2 betas [1.2786, 0.0943, 0.1051, 1.1315, 2.5275,
+  0.6735, -0.06]; gamma fit-all 0.419; stage-1 R² 0.213 -> 0.337, so
+  stage-2 R² train falls 0.433 -> 0.397 (less residual left to explain).
+  Variant (d) — (c) + logTurn30d_resid as a 7th stage-2 regressor — scored
+  0.7907 on the headline and was REJECTED: the two turnover-residuals are
+  one signal (rank correlation 0.9151) and the 7th coefficient flips sign
+  (positive only 12/52 fits) to compensate. The turnover-residual is used
+  exactly once, in stage 1.
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): two-stage Spearman 0.8119 / 0.7582, mean 0.7850 — exact
+  match with the sweep (#200, 4 desimal). Radar-4 unchanged at 0.4945 /
+  0.4792, mean 0.4869; Brier 0.1881 / 0.2128 reverse (odds untouched).
+  Fresh 50 random splits: two-stage mean 0.7576, beats radar-4 on 50/50;
+  fresh 50 with a new seed: 0.7554. Nested 5-fold CV (seed 424242): 0.7766
+  (folds 0.7895 / 0.7510 / 0.7115 / 0.7787 / 0.8521); nested 10-fold:
+  0.7743. Within-band Spearman: two-stage 0.6915 / 0.6239, mean 0.6577
+  (radar-4: mean 0.0577).
+- Board change: rank-1 is still Sentora Curator but $221,341,902 (was
+  $82,406,424 — the gamma term lifts the big Risk Curators); top-10 now
+  Sentora Curator, Steakhouse Financial, Gauntlet, Veda, Nonce Capital,
+  Upshift, Noble, RockawayX, Bittensor dTAO, Hyperithm; total implied
+  $2,412,209,006, top-10 $975,724,271; verdicts FARM 23 / WATCH 140 /
+  SKIP 35; best farm now Veda, Steakhouse Financial, BitFi Basis, Sentora
+  Curator, Noble; rising / new-large / most-likely lists unchanged; Dexs
+  rows 21.
+- Honest limit, stated in the code, the dashboard and the README: turnover,
+  ATH and momentum exist only for protocols that already have a token. A
+  board row has no token yet, so it reads none of them — turnover, ATH,
+  90-day turnover and 31 Oct market cap imputed at the fitted train median,
+  momentum at 0 — and its order comes from the fitted two-stage applied to
+  TVL, category and growth. The 0.7850 is measured on live peers, not on
+  the board; strictly fully-lagged the honest numbers are 0.7184 / 0.7163 /
+  0.7162 for M1 (v15's fully-lagged re-check is round 5's job, not this
+  save). Gap to 0.88: 0.0950 (0.1224 on fresh splits). Target 0.88 NOT
+  reached — NOT submitted.
+- Verification: main.ts twice byte-identical; gate 7/7 PASS (dashboard
+  64,290 bytes; dossier text 64,492 / 65,536); Playwright 18/18 PASS
+  (sandbox check updated to compare the top 10, since radar-11's top 3
+  are also the regression-alone top 3: strength 0 re-ranks the top 10 at
+  position 5 — Nonce Capital vs USDD — reset restores); screenshots
+  retaken 3/3 (175.2 / 226.1 / 152.5 KiB) and visually inspected — board
+  (Sentora Curator #1 $221.3M, radar-11 header), detail (Sentora:
+  stage-1 19.052, stage-2 +0.163, band 4 of 4, gamma 0.419), filtered Dexs
+  (21 rows); 0 curl mentions in the entry code files. No API key used or
+  printed in this build; no third-party promotion anywhere. Playwright ran
+  with TMPDIR under the workspace, as in the radar-9/radar-10 saves
+  (/tmp fills up otherwise).
 
 ## 2026-12-04 — radar-10 (v14): v13 + turn_x_ath ONLY (M1, round-3 final), saved to the repo
 

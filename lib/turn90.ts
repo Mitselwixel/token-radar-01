@@ -1,0 +1,137 @@
+// Frozen per-protocol turnover-window signals for the stage-1 turnover-residual
+// term (radar-11, v15 variant c — round-4 builders #159/#193, final assembly #200).
+// Both fields are lagged to 31 Oct 2026; the snapshot's 14 Nov fields are the
+// target only and are never used here:
+//   logTurn90d — log(sum of daily volume 3 Aug-31 Oct 2026 / snapshot TVL),
+//     from the CoinGecko market_chart cache (total_volumes, only v > 0, window
+//     ts in (2026-08-02, 2026-10-31]); present only when n90 >= 70;
+//   logMcap31 — log(market cap at 31 Oct 2026), the last market_caps point on
+//     or before that date; present only when it is > 0.
+// Stage 1 residualizes logTurn90d by OLS on [1, logTurnLag31Oct, logMcap31]
+// (fit TRAIN only, median-imputed), then fits log(mcap) ~ alpha_category +
+// beta x log(TVL) + gamma x logTurn90d_resid. A protocol with no field here
+// reads the fitted train median for it, exactly as the research did.
+// Values are full precision: the held-out replication is rank-based, and
+// rounding could flip a near-tie.
+
+export const TURN90_AS_OF = '2026-11-14';
+
+/** One protocol's frozen turnover-window fields; absent when its source had none. */
+export interface Turn90Signals {
+  logTurn90d?: number;
+  logMcap31?: number;
+}
+
+/** The frozen turnover-window table, by snapshot slug. */
+export const TURN90: Record<string, Turn90Signals> = {
+  'across': { logTurn90d: 1.699686575363025, logMcap31: 17.240122608432067 },
+  'acryptos': { logMcap31: 12.12711143389702 },
+  'ankr': { logTurn90d: 3.7786976514002264, logMcap31: 17.45503384566664 },
+  'api3': { logTurn90d: 4.386184504957714, logMcap31: 17.387844833730774 },
+  'aquarius-stellar': { logTurn90d: -0.23916314091886803, logMcap31: 16.355683082545752 },
+  'astar-dapps-staking': { logTurn90d: 2.969492813170975, logMcap31: 17.793066891415695 },
+  'aura': { logTurn90d: -5.680375681067022, logMcap31: 14.435317465412835 },
+  'b2-buzz': { logTurn90d: 1.8832223267073405, logMcap31: 16.61396289574284 },
+  'babylon-protocol': { logTurn90d: -0.21918132034934584, logMcap31: 17.94773780215038 },
+  'badger-dao': { logTurn90d: 0.7466962746196985, logMcap31: 15.574627618265989 },
+  'beefy': { logTurn90d: -3.5889615961594328, logMcap31: 15.493363121363775 },
+  'belt-finance': { logTurn90d: -6.239491016568811, logMcap31: 13.163173485890228 },
+  'benqi-lending': { logTurn90d: 1.0414938128859927, logMcap31: 16.491084232472307 },
+  'bifi': { logTurn90d: -4.748517014984116, logMcap31: 12.454156548167624 },
+  'blur-bids': { logTurn90d: 4.786431202333574, logMcap31: 17.07825952037486 },
+  'brickken': { logTurn90d: -1.124005298924632, logMcap31: 15.972931279402783 },
+  'cap': { logTurn90d: 2.899449326601774, logMcap31: 18.680800389123295 },
+  'cbridge': { logTurn90d: 4.291628347592925, logMcap31: 16.78678176690006 },
+  'chutes': { logTurn90d: 0.863845757420092, logMcap31: 18.424740237193856 },
+  'concentrator': { logTurn90d: -8.096454545300276, logMcap31: 11.326718961781834 },
+  'convex-finance': { logTurn90d: 0.48780800022496557, logMcap31: 19.045911878473696 },
+  'cronos-zkevm-bridge': { logTurn90d: -6.973392737394487, logMcap31: 15.681399426048484 },
+  'dolomite': { logTurn90d: 1.2493244524829696, logMcap31: 16.29021059625826 },
+  'eigencloud': { logTurn90d: -0.7676151021958253, logMcap31: 19.081740478659412 },
+  'ekubo': { logTurn90d: -1.6719599848895426, logMcap31: 16.3740429396562 },
+  'enzyme-finance': { logTurn90d: -0.7329205958408344, logMcap31: 15.268846048862379 },
+  'equilibria': { logTurn90d: -1.9564986535633926, logMcap31: 16.255215280922492 },
+  'evaa-protocol': { logTurn90d: 3.34836209231192, logMcap31: 15.83765894955733 },
+  'exactly': { logTurn90d: -4.173586361560497, logMcap31: 13.412161092998419 },
+  'fables': { logMcap31: 14.52899992366168 },
+  'falcon-finance': { logTurn90d: -0.20261296228905748, logMcap31: 19.521989012004642 },
+  'flying-tulip-lend': { logTurn90d: 0.5320049661538772, logMcap31: 17.851494818262356 },
+  'frankencoin': { logMcap31: 15.89287038555299 },
+  'fuel-bridge': { logTurn90d: 1.221460528412597, logMcap31: 15.862646118872304 },
+  'fx-protocol': { logTurn90d: -2.927865879451886, logMcap31: 14.91873141654768 },
+  'gains-network': { logTurn90d: 2.5921032425273127, logMcap31: 16.01167122956641 },
+  'gearbox': { logTurn90d: -2.9826968594639798, logMcap31: 15.420899154333465 },
+  'gravity-bridge': { logTurn90d: -5.116741344402, logMcap31: 10.986709426543568 },
+  'grove-finance': { logTurn90d: -2.4022632836414517, logMcap31: 15.765261102197044 },
+  'harmonix-finance': { logTurn90d: -3.285010510160199, logMcap31: 13.464884391340904 },
+  'harvest-finance': { logTurn90d: 0.2018298108542966, logMcap31: 15.189950802394415 },
+  'hegic': { logTurn90d: -0.9212071318169235, logMcap31: 16.495422152387157 },
+  'hipo': { logTurn90d: -6.538190445995464, logMcap31: 14.925213495064222 },
+  'huma': { logTurn90d: 0.9585242714321458, logMcap31: 17.70917755755995 },
+  'hydration-dex': { logTurn90d: -1.4756458779178274, logMcap31: 17.549968915467073 },
+  'hyperlane': { logTurn90d: 2.2691776076609593, logMcap31: 16.854996874022987 },
+  'index-coop': { logTurn90d: 0.13989774512798975, logMcap31: 14.473712194542596 },
+  'infrared-finance': { logTurn90d: -0.2502297934871636, logMcap31: 13.14127229317089 },
+  'inverse-finance-firm': { logTurn90d: -1.0457435664159453, logMcap31: 15.834887284759498 },
+  'kaio': { logTurn90d: 0.6871801312032113, logMcap31: 16.508358437170212 },
+  'kinetic': { logTurn90d: -7.713261365059298, logMcap31: 12.623672599222353 },
+  'kyros': { logTurn90d: -5.671481062155679, logMcap31: 12.352652101949825 },
+  'lido': { logTurn90d: -1.4953170775009317, logMcap31: 19.459110739389942 },
+  'liqwid': { logTurn90d: -3.4215712134475256, logMcap31: 15.355366607314073 },
+  'looped-hype': { logTurn90d: -1.176623575165641, logMcap31: 15.773791237190022 },
+  'mansory': { logTurn90d: 1.221198093925067, logMcap31: 15.59892869351665 },
+  'manta-pacific': { logTurn90d: 2.6939964544945485, logMcap31: 17.19202934306138 },
+  'merlins-seal': { logTurn90d: -0.36714046126137373, logMcap31: 17.553144421892544 },
+  'merlinswap': { logTurn90d: -2.895728303897584, logMcap31: 12.60329617845326 },
+  'metalx-lending': { logTurn90d: -1.063032234067278, logMcap31: 15.96312401416796 },
+  'meth-protocol': { logTurn90d: -4.898767320350107, logMcap31: 14.444377998164079 },
+  'morpheusai': { logTurn90d: -0.8845990640944968, logMcap31: 15.880514915271005 },
+  'obol': { logTurn90d: -4.018962671286481, logMcap31: 13.478164086554827 },
+  'osmosis-dex': { logTurn90d: 4.164234661083238, logMcap31: 17.47718790264092 },
+  'pinksale': { logMcap31: 16.777160043507088 },
+  'polygon-bridge': { logTurn90d: 0.9603399153004843, logMcap31: 20.734118043584736 },
+  'portal': { logTurn90d: 0.36504112768671615, logMcap31: 18.179707331074436 },
+  'quickswap-dex': { logTurn90d: 0.49187307358364507, logMcap31: 14.678867567208348 },
+  'railgun': { logTurn90d: -1.2299312215217737, logMcap31: 18.747358957211418 },
+  're': { logTurn90d: 1.6505529288734622, logMcap31: 17.909142947479925 },
+  'renzo': { logTurn90d: 2.921632823292231, logMcap31: 17.45123728466649 },
+  'reserve-protocol': { logTurn90d: 3.3408782786345204, logMcap31: 18.313086395167925 },
+  'reservoir-protocol': { logTurn90d: -4.2148699567842, logMcap31: 13.672440963306302 },
+  'resolv-usr': { logTurn90d: 4.1196734864138325, logMcap31: 15.893933561826612 },
+  'resupply': { logTurn90d: -4.22943358606978, logMcap31: 14.771460298896217 },
+  'rocket-pool': { logTurn90d: -1.8921281855124397, logMcap31: 17.334342044071423 },
+  'sdai': { logTurn90d: -1.2578296468304262, logMcap31: 17.46952739335945 },
+  'serum': { logTurn90d: -2.294988832135189, logMcap31: 14.40133741564778 },
+  'solomon-usdv': { logTurn90d: -0.16483118299580832, logMcap31: 15.68510651871166 },
+  'solstice': { logTurn90d: 0.7934422639929176, logMcap31: 16.213334459753174 },
+  'ssv-network': { logTurn90d: -3.326476436039812, logMcap31: 17.330694386810233 },
+  'stader': { logTurn90d: -0.7035302608340186, logMcap31: 15.969936655587965 },
+  'starknet-bridge': { logTurn90d: 3.4786116476187323, logMcap31: 19.633469655343998 },
+  'ston.fi': { logTurn90d: -3.0283889905197188, logMcap31: 17.335903242650936 },
+  'streamflow': { logTurn90d: -0.3173061988282485, logMcap31: 14.158503284456367 },
+  'stusdt': { logTurn90d: -8.57106078190331, logMcap31: 17.856673639049937 },
+  'superfluid': { logTurn90d: 0.2091402015165898, logMcap31: 14.224366442402284 },
+  'sushiswap': { logTurn90d: 3.514328299156113, logMcap31: 17.841484967117292 },
+  'symbiosis': { logTurn90d: -0.15035804426680902, logMcap31: 14.31875111253854 },
+  'synapse-cross-chain-bridge': { logTurn90d: 5.256569445993443, logMcap31: 17.328202257283948 },
+  'taiko-bridge': { logTurn90d: 3.3334939012373774, logMcap31: 16.708454339681236 },
+  'team-finance': { logTurn90d: -1.9004703300573484, logMcap31: 15.162551637907915 },
+  'tectonic': { logTurn90d: -0.6479152155518044, logMcap31: 14.51721658827906 },
+  'thorchain-dex': { logTurn90d: 4.48669733922519, logMcap31: 19.180604118588153 },
+  'tornado-cash': { logTurn90d: -1.8292055101608118, logMcap31: 17.15667918419233 },
+  'treehouse-protocol': { logTurn90d: 2.4678163954858, logMcap31: 15.541022914989368 },
+  'uranium.io': { logTurn90d: 1.5077099208446645, logMcap31: 16.04073190959363 },
+  'usd-ai': { logTurn90d: 2.29583213041643, logMcap31: 18.298225837262628 },
+  'usual-usd0': { logTurn90d: 1.1805410788905517, logMcap31: 16.812593871196718 },
+  'veno-finance': { logTurn90d: -4.563624418974435, logMcap31: 13.961094806798606 },
+  'veranta': { logTurn90d: 4.138662284146422, logMcap31: 17.418191621701066 },
+  'waterneuron': { logTurn90d: -4.4022578183573655, logMcap31: 14.284357685203757 },
+  'wise-token': { logTurn90d: -4.172681636804528, logMcap31: 16.199032205555156 },
+  'xdai-stake-bridge': { logTurn90d: -11.036824441569813, logMcap31: 11.043807307007238 },
+  'xsy': { logMcap31: 16.378422426442313 },
+  'yield-basis': { logTurn90d: 1.8381205144610846, logMcap31: 16.70887754750644 },
+  'yield-yak-aggregator': { logTurn90d: -5.029822344532166, logMcap31: 12.767396523148967 },
+  'zama': { logTurn90d: 3.0135810411890405, logMcap31: 18.97891412209788 },
+  'zerobase-cedefi': { logTurn90d: 2.5038640112571833, logMcap31: 16.953812373653786 },
+  'zyfai': { logTurn90d: -2.3094401493478, logMcap31: 14.900532799892233 },
+};
