@@ -1,4 +1,40 @@
-// The token radar's model (radar-7): one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model (radar-8): one snapshot of the protocol universe in, one ranked board out.
+//
+// radar-8 (4 Dec 2026) replaces the regression's ranking with the Borda-weighted fusion #33,
+// the best variant of the 50-builder sweep (round 1), saved to the repo at the user's order
+// ("simpan dulu yang terbaik #33", 4 Dec 10:23 WIB). Three signal models, each fitted on the
+// live-token peers only, are fused by Borda count with fixed weights (W2):
+//   * turnover (builder 08): log(market cap) = alpha_category + beta x log(TVL) + gamma x
+//     log(24h volume / market cap), category intercepts shrunk with weight 20;
+//   * ATH drawdown (builder 07): the radar-4 implied value times exp(gamma x (log(price/ATH)
+//     minus the train mean)), gamma from the residual-on-field slope;
+//   * momentum (builder 06, varian A): log(market cap) = alpha_category + beta x log(TVL) +
+//     gamma x log1p(90-day momentum lagged 30 days), category intercepts shrunk with weight 8
+//     over the rankable categories only, a category outside them falling back to the global
+//     intercept.
+// The fusion ranks each protocol under each model (rank 1 = smallest predicted value, ties
+// averaged) and scores it 0.25 x turnover rank + 0.25 x ATH rank + 0.50 x momentum rank.
+// The weights were chosen by a grid over the simplex on 5-fold CV inside train only, and came
+// out IDENTICAL on both held-out splits — radar-4, flat and median-ratio all weight 0 — so the
+// entry carries them as fixed constants, not re-selected per split. The board's implied value is
+// the fused rank percentile (that score divided by the set size) mapped to dollars by an OLS fit
+// of log(market cap) on the fused percentile over all 113 live peers, computed at run time.
+//
+// Held-out Spearman, the same two splits validate() has always used (odd/even by slug,
+// older/newer by age): fusion 0.6733 / 0.5898, mean 0.6316 — against radar-4's 0.4945 / 0.4792,
+// mean 0.4869. On 20 fresh random 50/50 splits with the same fixed weights the fusion means
+// 0.6336 and beats radar-4 on all 20. The launch-odds logistic is untouched, so the held-out
+// Brier stays 0.1881 / 0.2128 reverse.
+//
+// Read the 0.6316 honestly: the three signals are CoinGecko fields (volume, price momentum,
+// all-time-high drawdown) frozen as of the snapshot date 2026-11-14 in lib/signals.ts, and they
+// exist ONLY for protocols that already have a token. A board row has no token yet, so it reads
+// none of them — turnover and ATH are imputed at the fitted train median, momentum at 0 — and
+// its order comes from the fitted fusion applied to TVL, category and growth. The 0.6316 is
+// measured on live peers where the signals exist, not on the board. The board's order still
+// moves only a little against radar-4 (Spearman 0.991 between the two orders, 9 of the top 10
+// the same), because without signals the fusion is a reweighting of the same size information.
+// And 0.6316 is still far from the 0.88 submit line: this version is not submitted either.
 //
 // radar-7 (3 Dec 2026) changes nothing in the fit: the fresh kit (level 94) was re-checked
 // the same day — the snapshot is byte-identical (2026-11-14, sha256 42a71213…, 758 protocols),
@@ -77,6 +113,8 @@
 // No protocol name is ever special-cased: the same functions score every row, and the dashboard
 // shows the calibration table, the held-out tests and the integrity strip it was scored with.
 
+import { SIGNALS, SIGNALS_AS_OF } from './signals.ts';
+
 /** The snapshot's protocol entry: exactly the ten fields the sealed input carries. */
 export interface SnapshotProtocol {
   slug: string;
@@ -138,7 +176,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-7';
+export const MODEL_VERSION = 'radar-8';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -172,6 +210,25 @@ export interface OddsFit {
   overall_rate: number;
   l2: number;
   iterations: number;
+}
+
+/** The three signal models the fusion ranks with: each predicts log market cap. */
+export interface SignalModels {
+  turn: (p: SnapshotProtocol) => number;
+  ath: (p: SnapshotProtocol) => number;
+  mom: (p: SnapshotProtocol) => number;
+  gammas: { turn: number; ath: number; mom: number };
+}
+
+/** The fusion fit: the fixed W2 weights, the dollar calibration, and the signal slopes. */
+export interface FusionFit {
+  weights: { turn: number; ath: number; mom: number };
+  cal_a: number;
+  cal_b: number;
+  cal_r2: number;
+  gammas: { turn: number; ath: number; mom: number };
+  peers_used: number;
+  signals_as_of: string;
 }
 
 /** A farm step: the action, what it costs, and how long it takes. */
@@ -216,6 +273,10 @@ export interface BoardRow {
     growth_multiplier: number;
     value_per_tvl: number;
     age_days: number | null;
+    fused_pct: number;
+    turn_rank: number;
+    ath_rank: number;
+    mom_rank: number;
   };
   tvl_band: string;
   band_ratio: number;
@@ -242,6 +303,10 @@ export interface RadarRow {
   growth_pct: number;
   growth_multiplier: number;
   value_per_tvl: number;
+  fused_pct: number;
+  turn_rank: number;
+  ath_rank: number;
+  mom_rank: number;
   tvl_band: string;
   band_ratio: number;
   launch_odds_12m: number;
@@ -318,7 +383,9 @@ export interface SpearmanSplitResult {
   radar_spearman: number;
   median_spearman: number;
   flat_spearman: number;
+  fused_spearman: number;
   within_band_spearman: number;
+  fused_within_band_spearman: number;
 }
 
 /** One TVL band's live peers: the median market-cap-per-TVL-dollar the band's protocols actually trade at. */
@@ -333,7 +400,12 @@ export interface Validation {
   value_splits: ValueSplitResult[];
   spearman_splits: SpearmanSplitResult[];
   spearman_mean: number;
+  fused_spearman_mean: number;
   within_band_mean: number;
+  fused_within_band_mean: number;
+  fresh_fused_mean: number;
+  fresh_radar_mean: number;
+  fresh_fused_wins: number;
   odds_brier_flat: number;
   odds_brier_weibull: number;
   odds_brier_logistic: number;
@@ -394,6 +466,7 @@ export interface RadarData {
   top10_implied_usd: number;
   value_fit: ValueFit;
   odds: OddsFit;
+  fusion: FusionFit;
   validation: Validation;
   integrity: Integrity;
   category_medians: Record<string, number>;
@@ -481,10 +554,15 @@ function ranksOf(values: number[]): number[] {
   return r;
 }
 
+/** The Spearman rank correlation of two equal-length lists, unrounded. */
+function spearmanRaw(xs: number[], ys: number[]): number {
+  if (xs.length < 3 || ys.length !== xs.length) return 0;
+  return correlation(ranksOf(xs), ranksOf(ys));
+}
+
 /** The Spearman rank correlation of two equal-length lists. */
 export function spearmanCorr(xs: number[], ys: number[]): number {
-  if (xs.length < 3 || ys.length !== xs.length) return 0;
-  return round4(correlation(ranksOf(xs), ranksOf(ys)));
+  return round4(spearmanRaw(xs, ys));
 }
 
 /** A deterministic pseudo-random stream in [0, 1): the noise control's multiples. */
@@ -638,6 +716,230 @@ export function impliedValue(
   // carry, so the page's recomputation is the board's number to the dollar.
   const implied = Math.max(1, Math.round(Math.exp(alpha + beta * Math.log(protocol.tvl_usd)) * growthMult));
   return { implied, alpha, beta, growthPct, growthMult, valuePerTvl: round4(implied / protocol.tvl_usd), age };
+}
+
+// ---------------------------------------------------------------- fusion model (radar-8)
+//
+// The three signal models and their Borda-weighted fusion (#33, 50-builder sweep round 1).
+// Each model is fitted on live-token peers only, exactly as the sweep's borda.mjs did it, so
+// validate() reproduces the sweep's numbers (0.6733 / 0.5898, mean 0.6316) from this code alone.
+// The signals are the frozen CoinGecko fields in lib/signals.ts, as of the snapshot date; a
+// protocol with no signal reads the imputation the sweep used (turnover and ATH: the train
+// median; momentum: 0, i.e. no momentum). The fusion weights are the sweep's W2, fixed:
+// turnover 0.25, ATH 0.25, momentum 0.50 — identical on both held-out splits, so they are
+// constants here, never re-selected. A protocol's fused score is the weighted mean of its
+// average-tie ranks (rank 1 = smallest predicted value) over the set being ranked, divided by
+// the set size: a percentile in (0, 1]. The board's implied value is that percentile mapped to
+// dollars by an OLS fit of log(market cap) on the fused percentile over the live peers.
+
+/** The fusion weights (W2): fixed, from the sweep's train-fold grid, identical on both splits. */
+export const FUSION_WEIGHTS = { turn: 0.25, ath: 0.25, mom: 0.5 };
+
+/** A protocol's frozen signal fields, or an empty record when CoinGecko had none for it. */
+function signalOf(p: SnapshotProtocol): { logTurnover?: number; mom90Lag30?: number; athLog?: number } {
+  return SIGNALS[p.slug] ?? {};
+}
+
+/** log(24h volume / market cap), or null when the protocol has no turnover field. */
+function logTurnOf(p: SnapshotProtocol): number | null {
+  const v = signalOf(p).logTurnover;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** log1p(90-day momentum lagged 30 days), or 0 when the protocol has no momentum field. */
+function momFeatOf(p: SnapshotProtocol): number {
+  const v = signalOf(p).mom90Lag30;
+  return typeof v === 'number' && Number.isFinite(v) ? Math.log(1 + v) : 0;
+}
+
+/** log(price / all-time high), or null when the protocol has no ATH field. */
+function athFeatOf(p: SnapshotProtocol): number | null {
+  const v = signalOf(p).athLog;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** The mean of a list, 0 when empty. */
+function meanList(v: number[]): number {
+  return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
+}
+
+/** The unrounded growth tilt the signal models carry (the radar-4 implied value rounds it). */
+function growthTilt(p: SnapshotProtocol, model: ModelConstants): number {
+  return 1 + (Math.min(model.growth_cap, Math.max(model.growth_floor, finite(p.change_7d, 0))) / 100) * model.growth_weight;
+}
+
+/** Least squares for y = alpha + beta x1 + gamma x2, by the centred 2x2 normal equations. */
+function ols2(xs1: number[], xs2: number[], ys: number[]): { alpha: number; beta: number; gamma: number } {
+  const n = xs1.length;
+  const s1 = meanList(xs1);
+  const s2 = meanList(xs2);
+  const sy = meanList(ys);
+  let a11 = 0;
+  let a12 = 0;
+  let a22 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  for (let i = 0; i < n; i++) {
+    const d1 = xs1[i]! - s1;
+    const d2 = xs2[i]! - s2;
+    const dy = ys[i]! - sy;
+    a11 += d1 * d1;
+    a12 += d1 * d2;
+    a22 += d2 * d2;
+    b1 += d1 * dy;
+    b2 += d2 * dy;
+  }
+  const det = a11 * a22 - a12 * a12;
+  const beta = (b1 * a22 - b2 * a12) / det;
+  const gamma = (b2 * a11 - b1 * a12) / det;
+  return { alpha: sy - beta * s1 - gamma * s2, beta, gamma };
+}
+
+/**
+ * The three signal models fitted on `train`, each returning log predicted market cap.
+ * Turnover: OLS on log TVL and log turnover, with one category intercept per category from the
+ * residuals, shrunk toward the global intercept with weight `category_shrink_k`; a protocol
+ * with no turnover reads the train median of log turnover. ATH: the radar-4 implied value
+ * times exp(gamma x (field minus train mean)), gamma the residual-on-field slope; a protocol
+ * with no ATH reads the train median field. Momentum: OLS on log TVL and log1p momentum, with
+ * one intercept per rankable category from the residuals, shrunk with weight `shrink_k`, a
+ * category outside the rankable set falling back to the global intercept; a protocol with no
+ * momentum reads 0. All three are verbatim the sweep's fits, including the unrounded growth
+ * tilt and the rounded radar-4 fit the ATH leg reads through impliedValue.
+ */
+export function fitSignalModels(
+  snapshot: Snapshot,
+  train: SnapshotProtocol[],
+  fullCategories: string[],
+  model: ModelConstants = MODEL,
+): SignalModels {
+  const fit4 = fitValue(snapshot, model, train, fullCategories);
+  const models: SignalModels = {
+    turn: () => 0,
+    ath: () => 0,
+    mom: () => 0,
+    gammas: { turn: 0, ath: 0, mom: 0 },
+  };
+  // Turnover.
+  const medTurn = medianOf(train.map(logTurnOf).filter((v): v is number => v !== null));
+  {
+    const xs1 = train.map((p) => Math.log(p.tvl_usd));
+    const xs2 = train.map((p) => logTurnOf(p) ?? medTurn!);
+    const ys = train.map((p) => Math.log(p.mcap_usd!));
+    const { alpha, beta, gamma } = ols2(xs1, xs2, ys);
+    const byCat = new Map<string, number[]>();
+    train.forEach((p, i) => {
+      const c = p.category ?? 'Other';
+      const r = ys[i]! - beta * xs1[i]! - gamma * xs2[i]!;
+      const list = byCat.get(c);
+      if (list === undefined) byCat.set(c, [r]);
+      else list.push(r);
+    });
+    const alphaFor = (cat: string | null): number => {
+      const res = byCat.get(cat ?? 'Other') ?? [];
+      if (res.length >= model.min_peers) {
+        const m = meanList(res);
+        return (res.length * m + model.category_shrink_k * alpha) / (res.length + model.category_shrink_k);
+      }
+      return alpha;
+    };
+    models.turn = (p) =>
+      Math.log(Math.max(1, Math.exp(alphaFor(p.category) + beta * Math.log(p.tvl_usd) + gamma * (logTurnOf(p) ?? medTurn!)) * growthTilt(p, model)));
+    models.gammas.turn = gamma;
+  }
+  // ATH drawdown.
+  {
+    const medAth = medianOf(train.map(athFeatOf).filter((v): v is number => v !== null));
+    const basePred = train.map((p) => Math.log(impliedValue(p, snapshot.as_of, fit4, model).implied));
+    const resid = train.map((p, i) => Math.log(p.mcap_usd!) - basePred[i]!);
+    const f = train.map((p) => athFeatOf(p) ?? medAth!);
+    const mf = meanList(f);
+    const sd = (v: number[]): number => Math.sqrt(v.reduce((a, x) => a + (x - meanList(v)) ** 2, 0));
+    const gamma = correlation(f, resid) * (sd(resid) / sd(f));
+    models.ath = (p) => Math.log(impliedValue(p, snapshot.as_of, fit4, model).implied) + gamma * ((athFeatOf(p) ?? medAth!) - mf);
+    models.gammas.ath = gamma;
+  }
+  // Momentum, lagged 30 days.
+  {
+    const xs1 = train.map((p) => Math.log(p.tvl_usd));
+    const xs2 = train.map(momFeatOf);
+    const ys = train.map((p) => Math.log(p.mcap_usd!));
+    const { alpha, beta, gamma } = ols2(xs1, xs2, ys);
+    const byCat = new Map<string, number[]>();
+    train.forEach((p, i) => {
+      const c = p.category ?? 'Other';
+      const r = ys[i]! - beta * xs1[i]! - gamma * xs2[i]!;
+      const list = byCat.get(c);
+      if (list === undefined) byCat.set(c, [r]);
+      else list.push(r);
+    });
+    const alphaMap = new Map<string, number>();
+    for (const c of fullCategories) {
+      const list = byCat.get(c) ?? [];
+      if (list.length >= model.min_peers) {
+        const m = meanList(list);
+        alphaMap.set(c, (list.length * m + model.shrink_k * alpha) / (list.length + model.shrink_k));
+      } else {
+        alphaMap.set(c, alpha);
+      }
+    }
+    models.mom = (p) =>
+      Math.log(Math.max(1, Math.exp((alphaMap.get(p.category ?? 'Other') ?? alpha) + beta * Math.log(p.tvl_usd) + gamma * momFeatOf(p)) * growthTilt(p, model)));
+    models.gammas.mom = gamma;
+  }
+  return models;
+}
+
+/** One set's ranks under each signal model, and the fused percentile (weighted mean rank / n). */
+export function fusionRanks(
+  models: SignalModels,
+  set: SnapshotProtocol[],
+): { turn: number[]; ath: number[]; mom: number[]; fusedPct: number[] } {
+  const n = set.length;
+  const turn = ranksOf(set.map(models.turn));
+  const ath = ranksOf(set.map(models.ath));
+  const mom = ranksOf(set.map(models.mom));
+  const fusedPct = set.map(
+    (_, i) => (FUSION_WEIGHTS.turn * turn[i]! + FUSION_WEIGHTS.ath * ath[i]! + FUSION_WEIGHTS.mom * mom[i]!) / n,
+  );
+  return { turn, ath, mom, fusedPct };
+}
+
+/**
+ * The dollar calibration: least squares of log(market cap) on the fused percentile over the
+ * live peers. The intercept and slope are rounded to four decimals and the board and the page
+ * both read the rounded pair, so the page's recomputation is the board's number to the dollar.
+ */
+export function fitFusionCalibration(peers: SnapshotProtocol[], pct: number[]): { a: number; b: number; r2: number } {
+  const ys = peers.map((p) => Math.log(p.mcap_usd!));
+  const { a, b, r2 } = olsLine(pct, ys);
+  return { a: round4(a), b: round4(b), r2: round3(r2) };
+}
+
+/** The implied value of a fused percentile under a calibration: at least $1, to the dollar. */
+export function fusedImplied(pct: number, cal: { a: number; b: number }): number {
+  return Math.max(1, Math.round(Math.exp(cal.a + cal.b * pct)));
+}
+
+/** A deterministic pseudo-random stream in [0, 1): the fresh splits' shuffle (mulberry32). */
+function mulberry32(seed: number): () => number {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A shuffled copy of `arr`, drawn from `rng`. */
+function shuffledCopy<T>(arr: T[], rng: () => number): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
 }
 
 // ---------------------------------------------------------------- odds model
@@ -897,22 +1199,57 @@ export function validate(snapshot: Snapshot, model: ModelConstants = MODEL): Val
       noise_median: round3(medianOf(noise) ?? 0),
     };
   });
-  const spearmanSplits: SpearmanSplitResult[] = splits.map((s) => {
-    const fit = fitValue(snapshot, model, s.train, fullCategories);
-    const radarPred = s.test.map((p) => Math.log(impliedValue(p, snapshot.as_of, fit, model).implied));
-    const medianPred = s.test.map((p) => Math.log(predictMedianRatio(p, s.train, model)));
-    const flatMultiple = medianOf(s.train.map((p) => p.mcap_usd! / p.tvl_usd)) ?? 0.25;
-    const flatPred = s.test.map((p) => Math.log(p.tvl_usd * flatMultiple));
-    const actual = s.test.map((p) => Math.log(p.mcap_usd!));
-    return {
-      name: s.name,
-      test: s.test.length,
-      radar_spearman: spearmanCorr(radarPred, actual),
-      median_spearman: spearmanCorr(medianPred, actual),
-      flat_spearman: spearmanCorr(flatPred, actual),
-      within_band_spearman: withinBandSpearman(s.test, radarPred, actual),
-    };
-  });
+  // The fusion: the three signal models fitted on train, ranked on the test set only,
+    // fused with the fixed W2 weights. Its Spearman is rank-based, so the fused percentile
+    // (a positive affine rescale of the fused rank within this set) scores identically.
+    // The per-split raw values are kept for the mean, so the mean is the mean of the
+    // unrounded splits, as the sweep reported it.
+    const fusedRaw: number[] = [];
+    const fusedWithinRaw: number[] = [];
+    const spearmanSplits: SpearmanSplitResult[] = splits.map((s) => {
+      const fit = fitValue(snapshot, model, s.train, fullCategories);
+      const radarPred = s.test.map((p) => Math.log(impliedValue(p, snapshot.as_of, fit, model).implied));
+      const medianPred = s.test.map((p) => Math.log(predictMedianRatio(p, s.train, model)));
+      const flatMultiple = medianOf(s.train.map((p) => p.mcap_usd! / p.tvl_usd)) ?? 0.25;
+      const flatPred = s.test.map((p) => Math.log(p.tvl_usd * flatMultiple));
+      const actual = s.test.map((p) => Math.log(p.mcap_usd!));
+      const sig = fitSignalModels(snapshot, s.train, fullCategories, model);
+      const fusedPct = fusionRanks(sig, s.test).fusedPct;
+      const fusedSp = spearmanRaw(fusedPct, actual);
+      const fusedWb = withinBandSpearman(s.test, fusedPct, actual);
+      fusedRaw.push(fusedSp);
+      fusedWithinRaw.push(fusedWb);
+      return {
+        name: s.name,
+        test: s.test.length,
+        radar_spearman: spearmanCorr(radarPred, actual),
+        median_spearman: spearmanCorr(medianPred, actual),
+        flat_spearman: spearmanCorr(flatPred, actual),
+        fused_spearman: round4(fusedSp),
+        within_band_spearman: withinBandSpearman(s.test, radarPred, actual),
+        fused_within_band_spearman: round4(fusedWb),
+      };
+    });
+
+  // Fresh confirmation: 20 random 50/50 splits (mulberry32, seeds 77000..77019), the same fixed
+  // W2 weights re-fitted per split — no weight selection touches any test set. The mean is from
+  // the unrounded per-split values, as the sweep reported it.
+  const freshFused: number[] = [];
+  const freshRadar: number[] = [];
+  for (let t = 0; t < 20; t++) {
+    const rng = mulberry32(77000 + t);
+    const sh = shuffledCopy(peers, rng);
+    const half = Math.floor(sh.length / 2);
+    const train = sh.slice(0, half);
+    const test = sh.slice(half);
+    const sig = fitSignalModels(snapshot, train, fullCategories, model);
+    const fp = fusionRanks(sig, test).fusedPct;
+    const actual = test.map((p) => Math.log(p.mcap_usd!));
+    freshFused.push(spearmanRaw(fp, actual));
+    const fit = fitValue(snapshot, model, train, fullCategories);
+    const radarPred = test.map((p) => Math.log(impliedValue(p, snapshot.as_of, fit, model).implied));
+    freshRadar.push(spearmanRaw(radarPred, actual));
+  }
 
   const aged = agedProtocols(snapshot);
   const trainAged = aged.filter((_, i) => i % 2 === 0);
@@ -947,7 +1284,12 @@ export function validate(snapshot: Snapshot, model: ModelConstants = MODEL): Val
     value_splits: valueSplits,
     spearman_splits: spearmanSplits,
     spearman_mean: round4(meanOf(spearmanSplits.map((s) => s.radar_spearman))),
+    fused_spearman_mean: round4(meanOf(fusedRaw)),
     within_band_mean: round4(meanOf(spearmanSplits.map((s) => s.within_band_spearman))),
+    fused_within_band_mean: round4(meanOf(fusedWithinRaw)),
+    fresh_fused_mean: round4(meanOf(freshFused)),
+    fresh_radar_mean: round4(meanOf(freshRadar)),
+    fresh_fused_wins: freshFused.filter((v, i) => v > freshRadar[i]!).length,
     odds_brier_flat: brier(() => overall, testAged),
     odds_brier_weibull: brier((a) => weibullF(a.t, weibull.alpha, weibull.lambda * (factors[a.category] ?? 1)), testAged),
     odds_brier_logistic: brier((a) => oddsCurveValue(a.p, a.t, logistic, model), testAged),
@@ -1311,6 +1653,7 @@ export function buildBoard(
   model: ModelConstants = MODEL,
   valueFit?: ValueFit,
   odds?: OddsFit,
+  fusion?: { models: SignalModels; cal: { a: number; b: number } },
 ): BoardRow[] {
   const fit = valueFit ?? fitValue(snapshot, model);
   const od = odds ?? fitOddsLogit(agedProtocols(snapshot), model);
@@ -1327,13 +1670,45 @@ export function buildBoard(
   for (const p of snapshot.protocols) {
     if (!chosen.has(p.slug) && isRankable(p)) chosen.set(p.slug, p);
   }
+  // The fusion, fitted on all live peers: the board rows are ranked under each signal model,
+  // fused with the fixed W2 weights, and the fused percentile is mapped to dollars by the
+  // calibration. A board row has no token yet, so it reads no signal field: turnover and ATH
+  // are imputed at the fitted train median, momentum at 0 — the same imputation validate()
+  // uses. The radar-4 fit still supplies the row's alpha, beta and growth (the ATH leg reads
+  // it), but the implied value — and the board's order — is the fusion's.
+  const fu = fusion ?? (() => {
+    const peers = valuePeers(snapshot, model);
+    const cats = [...new Set(snapshot.protocols.filter(isRankable).map((p) => p.category ?? 'Other'))].sort();
+    const models = fitSignalModels(snapshot, peers, cats, model);
+    const peerPct = fusionRanks(models, peers).fusedPct;
+    return { models, cal: fitFusionCalibration(peers, peerPct) };
+  })();
+  const rows = [...chosen.values()];
+  const ranks = fusionRanks(fu.models, rows);
 
   const watchlist = new Set(snapshot.watchlist);
-  const scored = [...chosen.values()].map((p) => {
-    const { implied, alpha, beta, growthPct, growthMult, valuePerTvl, age } = impliedValue(p, snapshot.as_of, fit, model);
+  const scored = rows.map((p, i) => {
+    const { alpha, beta, growthPct, growthMult, age } = impliedValue(p, snapshot.as_of, fit, model);
+    const fusedPct = ranks.fusedPct[i]!;
+    const implied = fusedImplied(fusedPct, fu.cal);
     const launch = launchOdds(p, snapshot.as_of, od, model);
     const verdict = farmVerdict(p, age, launch, implied, model);
-    return { p, implied, alpha, beta, growthPct, growthMult, valuePerTvl, age, launch, verdict };
+    return {
+      p,
+      implied,
+      alpha,
+      beta,
+      growthPct,
+      growthMult,
+      valuePerTvl: round4(implied / p.tvl_usd),
+      age,
+      launch,
+      verdict,
+      fusedPct,
+      turnRank: ranks.turn[i]!,
+      athRank: ranks.ath[i]!,
+      momRank: ranks.mom[i]!,
+    };
   });
   scored.sort((a, b) => b.implied - a.implied || (a.p.slug < b.p.slug ? -1 : a.p.slug > b.p.slug ? 1 : 0));
   return scored.map((s, i) => ({
@@ -1359,6 +1734,10 @@ export function buildBoard(
       growth_multiplier: round4(s.growthMult),
       value_per_tvl: round4(s.valuePerTvl),
       age_days: s.age,
+      fused_pct: round4(s.fusedPct),
+      turn_rank: s.turnRank,
+      ath_rank: s.athRank,
+      mom_rank: s.momRank,
     },
     tvl_band: tvlBandOf(s.p.tvl_usd),
     band_ratio: round3(s.implied / Math.max(1, s.p.tvl_usd * bandMedianMultiple(s.p.tvl_usd, medians))),
@@ -1520,6 +1899,10 @@ export function radarRow(row: BoardRow): RadarRow {
     growth_pct: row.model.growth_pct,
     growth_multiplier: row.model.growth_multiplier,
     value_per_tvl: row.model.value_per_tvl,
+    fused_pct: row.model.fused_pct,
+    turn_rank: row.model.turn_rank,
+    ath_rank: row.model.ath_rank,
+    mom_rank: row.model.mom_rank,
     tvl_band: row.tvl_band,
     band_ratio: row.band_ratio,
     launch_odds_12m: row.launch_odds_12m,
@@ -1563,7 +1946,27 @@ export function ageTable(snapshot: Snapshot): AgeTableRow[] {
 export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): { board: BoardRow[]; radar: RadarData } {
   const valueFit = fitValue(snapshot, model);
   const odds = fitOddsLogit(agedProtocols(snapshot), model);
-  const board = buildBoard(snapshot, model, valueFit, odds);
+  // The fusion, fitted once on all live peers: the board and the dashboard's fusion panel
+  // share this one fit, so the calibration the page recomputes from is the board's own.
+  const peers = valuePeers(snapshot, model);
+  const fullCategories = [...new Set(snapshot.protocols.filter(isRankable).map((p) => p.category ?? 'Other'))].sort();
+  const sigModels = fitSignalModels(snapshot, peers, fullCategories, model);
+  const peerPct = fusionRanks(sigModels, peers).fusedPct;
+  const cal = fitFusionCalibration(peers, peerPct);
+  const fusion: FusionFit = {
+    weights: { turn: FUSION_WEIGHTS.turn, ath: FUSION_WEIGHTS.ath, mom: FUSION_WEIGHTS.mom },
+    cal_a: cal.a,
+    cal_b: cal.b,
+    cal_r2: cal.r2,
+    gammas: {
+      turn: round4(sigModels.gammas.turn),
+      ath: round4(sigModels.gammas.ath),
+      mom: round4(sigModels.gammas.mom),
+    },
+    peers_used: peers.length,
+    signals_as_of: SIGNALS_AS_OF,
+  };
+  const board = buildBoard(snapshot, model, valueFit, odds, { models: sigModels, cal });
   const live = liveRows(snapshot);
   const recorded = recordedRows(snapshot);
   const early = earlySignals(board);
@@ -1587,6 +1990,7 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     top10_implied_usd: top10Implied,
     value_fit: valueFit,
     odds,
+    fusion,
     validation,
     integrity,
     category_medians: categoryMedians(board),

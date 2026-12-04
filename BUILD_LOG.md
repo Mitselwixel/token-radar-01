@@ -1,4 +1,52 @@
-# Build log — token radar (radar-7)
+# Build log — token radar (radar-8)
+
+## 2026-12-04 — radar-8 (v12): Borda-weighted fusion #33, saved to the repo
+
+- Order: user 4 Des 10:23 WIB ("Sementara simpan dulu yang terbaik #33") —
+  port the best variant of the 50-builder sweep (round 1) to the repo as
+  radar-8. Build + commit only: NO bundle, NO submit (hard submit rule, user
+  3 Des 06:19 WIB: no submit below held-out Spearman 0.88).
+- Fresh kit (4 Des, kit level 97, sha256
+  479a734c3c1f00c3cf3c4bbce91f24b5d4feefd460fbc827e5cc2eca4147ca55, verified
+  against header x-kit-tarball-sha256): snapshot STILL byte-identical
+  (2026-11-14, sha256 42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols); bundle_sha256 and pricing_rev identical to v11; harness/
+  scorer versions moved, scoring criteria did not.
+- What radar-8 changes: the model is the fusion #33 (sweep round 1, Borda-
+  weighted W2 over three signal models, all fitted on live peers only):
+  turnover (log 24h volume / market cap), ATH drawdown (log price / ATH),
+  lagged 90-day momentum — weights 0.25 / 0.25 / 0.50, fixed (the sweep's
+  train-fold grid picked the same weights on both held-out splits, so they
+  are constants, never re-selected). The signals are CoinGecko fields frozen
+  as of 2026-11-14 in lib/signals.ts (turnover 109, momentum 109, ATH 109 of
+  the 113 live peers). The board's implied value is the fused rank percentile
+  mapped to dollars by OLS of log(market cap) on the percentile over the 113
+  live peers (a = 13.3703, b = 4.8674, R² = 0.415). The dashboard's model
+  text, Spearman table (new fusion column), validation prose, detail view
+  (fused percentile + the three ranks, fusion equation, page recomputation)
+  and sandbox (fusion-weight sliders, live re-rank) all describe the fusion;
+  the dossier text stays under the 65,536-byte cap (65,186).
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): fusion Spearman 0.6733 / 0.5898, mean 0.6316 — exact match
+  with the sweep. Radar-4 unchanged at 0.4945 / 0.4792, mean 0.4869; Brier
+  0.1881 / 0.2128 reverse (odds untouched). Fresh 20 random splits, same
+  fixed weights: fusion mean 0.6336, beats radar-4 on 20/20. Within-band
+  Spearman: fusion 0.4066 / 0.4505, mean 0.4286 (radar-4: -0.0495 / 0.1648,
+  mean 0.0577) — the first model to reorder protocols inside a TVL band.
+- Honest limit, stated in the code, the dashboard and the README: the three
+  signals exist only for protocols that already have a token. A board row has
+  no token yet, so it reads none of them — turnover and ATH imputed at the
+  fitted train median, momentum at 0 — and its order comes from the fitted
+  fusion applied to TVL, category and growth. The 0.6316 is measured on live
+  peers, not on the board; the board's order moves only a little against
+  radar-4 (Spearman 0.991 between the orders, 9 of the top 10 the same,
+  top-1 still Sentora Curator). Target 0.88 NOT reached — NOT submitted.
+- Verification: main.ts twice byte-identical; gate 7/7 PASS (dossier text
+  65,186 / 65,536); Playwright 18/18 PASS (functional check updated for the
+  new best-farm list and the fusion-weight sandbox; sandbox verified to
+  re-rank live); screenshots retaken 3/3 (all < 512 KiB) and visually
+  inspected; 0 curl mentions in the entry files. No API key used or printed
+  in this build; no third-party promotion anywhere.
 
 ## 2026-12-03 — radar-7 (v11): fresh-kit re-check, dossier only
 

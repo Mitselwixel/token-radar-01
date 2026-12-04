@@ -1,10 +1,10 @@
 // Token Radar — entry point (Node 22, standard library only).
 //
 // Reads the sealed snapshot of every protocol DefiLlama tracks, scores the pre-token protocols
-// with the radar-7 model in lib/model.ts (a log-log regression for implied value, a logistic
-// regression for launch odds, a held-out Spearman ranking test, and a same-size-band peer
-// comparison for every row), and writes the ranked board, the dashboard's data, the dashboard
-// and its screenshots, and the dossier to the output directory.
+// with the radar-8 model in lib/model.ts (a Borda-weighted fusion of three signal models for
+// implied value, a logistic regression for launch odds, a held-out Spearman ranking test, and a
+// same-size-band peer comparison for every row), and writes the ranked board, the dashboard's
+// data, the dashboard and its screenshots, and the dossier to the output directory.
 //
 //   node main.ts --input <snapshot.json | directory with snapshot.json>
 //
@@ -73,7 +73,7 @@ function main(): void {
   console.log(
     `token-radar: ${board.length} rows, top ${board[0]!.slug} $${board[0]!.implied_value_usd}, ` +
       `${radar.live_size} live, ${radar.recorded_size} recorded, ` +
-      `Spearman ${radar.validation.spearman_mean} (within-band ${radar.validation.within_band_mean}), ` +
+      `fused Spearman ${radar.validation.fused_spearman_mean} (radar-4 ${radar.validation.spearman_mean}, within-band fused ${radar.validation.fused_within_band_mean}), ` +
       `dossier ${dossier.length} bytes -> ${outDir}`,
   );
 }
