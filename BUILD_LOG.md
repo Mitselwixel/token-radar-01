@@ -1,4 +1,98 @@
-# Build log — token radar (radar-13)
+# Build log — token radar (radar-14)
+
+## 2026-12-04 — radar-14 (v18): round-8 final assembly (C393cOGc, #400), saved to the repo
+
+- Order: user 4 Des 11:02 WIB (lanjut ronde demi ronde, simpan yang terbaik)
+  + hasil final ronde 8 (52/52, koordinator selesai ~23:34 WIB) + kandidat
+  #400 — port v18 varian C393cOGc (parent decision: C393cOGc, BUKAN C393CL;
+  keduanya efektif seri, C393CL rata-2 0.8418 / rata-3 0.8511, C393cOGc
+  rata-2 0.8423 / rata-3 0.8510 — C393cOGc lebih tinggi di rata-2, metrik
+  aturan keras, +0.0005, DAN konstruksinya lebih sederhana, kedua komponen
+  bersih-individual tanpa cross-cleaning) = v17 + X393c + OG90c ke repo
+  sebagai radar-14. Build + commit only: NO bundle, NO submit (hard submit
+  rule, user 3 Des 06:19 WIB: no submit below held-out Spearman 0.88;
+  0.8423 < 0.88).
+- Fresh kit (4 Des ~23:52 WIB, kit level 109, sha256
+  89b3c58b1361a89f9f663520b72905eeebfa1cce0bde5c9692c5c312fc5bc511, verified
+  against header x-kit-tarball-sha256 — tarball BARU vs kit v17
+  (3a794018..., level 108): level naik 108 -> 109, tapi snapshot STILL
+  byte-identical (2026-11-14, sha256
+  42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols, 40 watchlist); competition.yaml byte-identical (sha256
+  86f07ff7bdbc8699f3afae270c3b4401a198395ec83db05e4109f4616165e188, rubric
+  unchanged). Jadi bump kit hanya harness/scorer, bukan data.
+- What radar-14 changes: stage 2 gains two orthogonal regressors (the 10th
+  and 11th) on top of the unchanged v17 stage 1 (gamma fit-all 0.419,
+  stage-1 R² 0.337): turn30x90_inter_clean (#393c) — z(logTurn30d_resid)
+  × z(turn90d_resid), residualized OLS vs [1, resid30, resid90] (resid30 =
+  resid OLS logTurn30d ~ [1, turnLag, logMcap31]; resid90 = resid OLS
+  logTurn90d ~ same controls, same as stage 1) — and ownGrowth90d_residV263
+  (#397c) — ownGrowth90d = log(TVL 31 Okt / TVL 2 Agu 2026) per peer,
+  residualized OLS vs [1, turnLag, logMcap31, V263smp-win]. Both new
+  regressors are residuals of FEATURES (turnover/TVL), not of target
+  predictions — not the #275 leakage. All parameters from TRAIN only; all
+  features lagged ≤31 Oct 2026. Two new frozen tables, generated from the
+  sweep formulas and byte-verified (106 + 595 values, 0 mismatches):
+  lib/turn30.ts (logTurn30d = log(sum daily volume 2–31 Oct / snapshot
+  TVL), 106/113 peers; nulls: acryptos, fables, frankencoin, kava-lend,
+  pinksale, pumpbtc, xsy) and lib/owngrowth90.ts (ownGrowth90d, 595
+  entries, 110/113 peers; nulls: fables, uranium.io, wise-token). Additive
+  stacking: X393 +0.0109, OG90c +0.0140, combination +0.0264 rata-2 vs
+  v17 — largest jump since v15→v16. Full-fit stage-2 betas [1.0277, 0.075,
+  0.1934, 0.9972, 1.9256, 1.1437, -0.0604, -1.3816, 1.7834, -1.5636,
+  -0.2371, -0.3784]; stage-2 R² train 0.5791 (was 0.5266).
+- CAVEAT WAJIB: headline rata-2 v18 (0.8423) MENGALAHKAN v16 (0.8174,
+  +0.0249) — v18 adalah patokan aturan keras BARU (baseline submit) dan
+  baseline kerja baru untuk ronde 9. Tapi 0.8423 MASIH 0.0377 di bawah
+  0.88 (0.0464 di bawah pada fresh splits) — target TIDAK tercapai, TIDAK
+  submit. Caveat jujur: margin fresh-std moderat (t +1.32); gain s1 X393
+  sendiri leverage-terkonsentrasi (hilang di drop-5, walau gain kombinasi
+  bertahan di drop-5 di ketiga split); clean-cross gate S3 0.4509 dekat
+  ambang 0.5.
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): two-stage Spearman 0.8779 / 0.8068, mean 0.8423 — exact
+  match with the sweep (#400, 4 desimal). Radar-4 unchanged at 0.4945 /
+  0.4792, mean 0.4869; Brier 0.1881 / 0.2128 reverse (odds untouched).
+  Third fixed split S3 (seed 99991, test set verified identical to the
+  round-8 record): 0.8683; three-split mean 0.8510 (sweep, unrounded).
+  Fresh 50 random splits: two-stage mean 0.8036, beats radar-4 on 50/50;
+  fresh 50 with a new seed: 0.8106. Nested 5-fold CV (seed 424242): 0.8414
+  (folds 0.8715 / 0.8498 / 0.7747 / 0.8645 / 0.8464 — identical to the
+  sweep); nested 10-fold: 0.8603. Within-band Spearman: two-stage mean
+  0.7384 (was 0.7281).
+- Board change: rank-1 is now Steakhouse Financial $289,226,533 (v17 top
+  was Sentora Curator $206,659,198 — the new model re-ranks the board);
+  top-10 now Steakhouse Financial, Sentora Curator, Gauntlet, Veda, Nonce
+  Capital, K3 Capital, Upshift, USDD, Bittensor dTAO, RockawayX; total
+  implied $3,042,930,172, top-10 $1,275,555,383; verdicts FARM 30 / WATCH
+  136 / SKIP 32; best farm now Veda, Steakhouse Financial, USDD, BitFi
+  Basis, Polymarket International (was Sentora Curator); rising list
+  unchanged (Shift DeFi, NUVA, Theo Network thBill, August Digital, 3Jane
+  Lending); new-large unchanged; Dexs rows 21.
+- Honest limit, stated in the code, the dashboard and the README:
+  turnover, ATH, momentum, the volume split, the TVL-price coupling, the
+  chain-TVL growth, the 30-day turnover and the own TVL growth exist only
+  for protocols that already have a token. A board row has no token yet,
+  so it reads none of them — turnover, ATH, 90-day turnover, 31 Oct market
+  cap, accDist, couplingSpear, chainTvlSimple, logTurn30d and ownGrowth90d
+  imputed at the fitted train median, momentum at 0 — and its order comes
+  from the fitted two-stage applied to TVL, category and growth. The
+  0.8423 is measured on live peers, not on the board. 0.8423 is still
+  0.0377 short of 0.88. Target 0.88 NOT reached — NOT submitted.
+- Verification: main.ts twice byte-identical; gate 7/7 PASS (dashboard
+  65,523 bytes; dossier text 65,468 / 65,536 — headroom only 68 bytes, no
+  further dashboard text); Playwright 18/18 PASS (sandbox check compares
+  the top 10 — radar-14's top 3 differ from the regression-alone top 3 at
+  position 1, and the top 10 differ at position 5, Nonce Capital vs USDD
+  — reset restores); screenshots retaken 3/3 (175.9 / 233.6 / 151.1 KiB)
+  and visually inspected — board (Steakhouse Financial #1 $289.2M,
+  radar-14 header), detail (Steakhouse: stage-1 19.033, stage-2 +0.450,
+  band 4 of 4, gamma 0.419, "eleven lagged signals"), filtered Dexs (21
+  rows, Bittensor dTAO first). 0 curl mentions in the entry code files.
+  No API key used or printed in this build; no third-party promotion
+  anywhere. Playwright ran with TMPDIR under the workspace, as in the
+  radar-9/radar-10/radar-11/radar-12/radar-13 saves (/tmp fills up
+  otherwise).
 
 ## 2026-12-04 — radar-13 (v17): round-7 final assembly (V17a-winsor), saved to the repo
 

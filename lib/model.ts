@@ -1,4 +1,35 @@
-// The token radar's model (radar-13): one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model (radar-14): one snapshot of the protocol universe in, one ranked board out.
+//
+// radar-14 (4 Dec 2026) is the round-8 final assembly v18 (C393cOGc, builder #400):
+// v17 + two clean orthogonal signals as the tenth and eleventh stage-2 regressors —
+// turn30x90_inter_clean (#393c) and ownGrowth90d_residV263 (#397c). The first is the
+// z-product z(logTurn30d_resid) x z(turn90d_resid) — the 30-day turnover residual
+// (OLS of log 30-day volume/TVL, 2-31 Oct 2026, on [1, lagged turnover, log market
+// cap at 31 Oct], fit on train only) times the 90-day turnover residual that stage 1
+// already uses — residualized vs [1, resid30, resid90] on train (the clean variant;
+// the raw product scores 0.8255/0.8359 alone, the clean one 0.8233/0.8344). The
+// second is the protocol's own TVL growth log(TVL 31 Oct / TVL 2 Aug 2026),
+// residualized vs [1, lagged turnover, log market cap at 31 Oct,
+// chainTvlSimple263_win1_99] on train (the clean variant; the raw growth scores
+// 0.8260/0.8353 alone, the clean one 0.8286/0.8380). Both are suppressors (negative
+// coefficients on 53/53 and 52/53 fits in the sweep; fit-all beta about -0.22 and
+// -0.40), both pass the orthogonality gate pooled and per split (max |rank| vs any
+// v17 regressor 0.32 / 0.36; the two new regressors vs each other -0.10 pooled,
+// 0.45 worst per split in S3 — the tightest gate in the run, still passing), and
+// their gains stack almost additively: +0.0109 (X393) + +0.0140 (OG90c) = +0.0264
+// headline over v17, the largest jump since v15→v16. The parent chose C393cOGc
+// over the near-tied C393CL (0.8418/0.8511): effectively tied (three-split mean
+// differs by 0.0001), but C393cOGc is higher on the hard-rule two-split mean
+// (+0.0005) and both components are clean-individual, without cross-cleaning.
+//
+// CAVEAT, stated in the code as in the report: v18 is the NEW hard-rule benchmark
+// (0.8423 > v16's 0.8174) and the new working baseline — but it is still 0.0377
+// below the 0.88 submit line, so there is NO submit. The fresh-split margin is
+// moderate (fresh-std +0.0048, t=+1.32; fresh-new-seed +0.0080, t=+1.97), the s1
+// gain of X393 alone is leverage-concentrated (it vanishes in drop-5, though the
+// combined gain survives drop-5 in all three splits), and the clean-cross gate in
+// S3 (0.4509) sits close to the 0.5 threshold. The two signals are real but the
+// headline is not yet safe: round 9 still needs more.
 //
 // radar-13 (4 Dec 2026) is the round-7 final assembly v17 (V17a-winsor, builder #350):
 // v16 + one orthogonal signal as the ninth stage-2 regressor — chainTvlSimple263_win1_99
@@ -70,34 +101,37 @@
 // dollar — not a percentile mapped to dollars, so there is no calibration fit any more.
 //
 // Held-out Spearman, the same two splits validate() has always used (odd/even by slug,
-// older/newer by age): 0.8331 / 0.7961, mean 0.8146 — against radar-12's 0.8452 / 0.7896,
-// mean 0.8174, radar-11's 0.8119 / 0.7582, mean 0.7850, radar-10's 0.7583 / 0.7288,
-// mean 0.7436, radar-9's 0.7420 / 0.6900, mean 0.7160, the fusion's 0.6733 / 0.5898,
-// mean 0.6316, and radar-4's 0.4945 / 0.4792, mean 0.4869. On the third fixed split S3
-// (seed 99991) it scores 0.8402, for a three-split mean of 0.8232. On 50 fresh random
-// 50/50 splits it means 0.7987, on a second 50 with a new seed 0.8026, and on nested
-// 5-fold CV (seed 424242) 0.8288 (10-fold 0.8285). The launch-odds logistic is
-// untouched, so the held-out Brier stays 0.1881 / 0.2128 reverse.
+// older/newer by age): 0.8779 / 0.8068, mean 0.8423 — against radar-13's 0.8331 / 0.7961,
+// mean 0.8146, radar-12's 0.8452 / 0.7896, mean 0.8174, radar-11's 0.8119 / 0.7582,
+// mean 0.7850, radar-10's 0.7583 / 0.7288, mean 0.7436, radar-9's 0.7420 / 0.6900,
+// mean 0.7160, the fusion's 0.6733 / 0.5898, mean 0.6316, and radar-4's 0.4945 /
+// 0.4792, mean 0.4869. On the third fixed split S3 (seed 99991) it scores 0.8683, for
+// a three-split mean of 0.8510. On 50 fresh random 50/50 splits it means 0.8036, on a
+// second 50 with a new seed 0.8106, and on nested 5-fold CV (seed 424242) 0.8414
+// (10-fold 0.8603). The launch-odds logistic is untouched, so the held-out Brier
+// stays 0.1881 / 0.2128 reverse.
 //
-// Read the 0.8146 honestly: the signals are CoinGecko fields frozen as of the snapshot
-// date 2026-11-14 in lib/signals.ts, lib/turn90.ts, lib/accdist217.ts and
-// lib/chaintvl263.ts, and turnover, ATH, momentum, the volume split, the TVL-price
-// coupling and the chain-TVL growth exist ONLY for protocols that already have a token.
-// A board row has no token yet, so it reads none of them — turnover, ATH, 90-day
-// turnover, 31 Oct market cap, the volume split, the coupling and the chain growth are
-// imputed at the fitted train median, momentum at 0 — and its order comes from the
-// fitted two-stage applied to TVL, category, growth and category momentum. Category
-// momentum is different: it is built from category TVL, so most board rows carry a real
-// one. The 0.8146 is measured on live peers where the signals exist, not on the board.
-// And 0.8146 is still far from the 0.88 submit line (0.0654 on the fixed splits, 0.0960
-// on fresh splits): this version is not submitted either — and its headline is BELOW
-// v16's 0.8174, which stays the benchmark for the hard submit rule. (radar-12, v16 =
-// v15 + accDistResid (#201) and coupling217_spear (#217) as the seventh and eighth
-// stage-2 regressors, scored 0.8174; radar-11, v15 = M1 + turnAth clip95 + varB +
-// stage-1 turn90d_resid, scored 0.7850; radar-10, M1 = v13 + turn_x_ath ONLY, scored
-// 0.7436; radar-9, the two-stage model #75, scored 0.7160; radar-8, the Borda-weighted
-// fusion #33, scored 0.6316; the fusion ranked by percentile, the two-stage predicts
-// the value directly.)
+// Read the 0.8423 honestly: the signals are CoinGecko fields frozen as of the snapshot
+// date 2026-11-14 in lib/signals.ts, lib/turn90.ts, lib/turn30.ts, lib/accdist217.ts,
+// lib/chaintvl263.ts and lib/owngrowth90.ts, and turnover, ATH, momentum, the volume
+// split, the TVL-price coupling, the chain-TVL growth, the 30-day turnover and the
+// own TVL growth exist ONLY for protocols that already have a token. A board row has
+// no token yet, so it reads none of them — turnover, ATH, 90-day turnover, 30-day
+// turnover, 31 Oct market cap, the volume split, the coupling, the chain growth and
+// the own growth are imputed at the fitted train median, momentum at 0 — and its
+// order comes from the fitted two-stage applied to TVL, category, growth and category
+// momentum. Category momentum is different: it is built from category TVL, so most
+// board rows carry a real one. The 0.8423 is measured on live peers where the signals
+// exist, not on the board. And 0.8423 is still 0.0377 from the 0.88 submit line
+// (0.0764 on fresh splits): this version is not submitted either — but its headline
+// is ABOVE v16's 0.8174, so v18 is the new benchmark for the hard submit rule.
+// (radar-13, v17 = v16 + chainTvlSimple263_win1_99 (#263, winsorized by #310) as the
+// ninth stage-2 regressor, scored 0.8146; radar-12, v16 = v15 + accDistResid (#201)
+// and coupling217_spear (#217) as the seventh and eighth stage-2 regressors, scored
+// 0.8174; radar-11, v15 = M1 + turnAth clip95 + varB + stage-1 turn90d_resid, scored
+// 0.7850; radar-10, M1 = v13 + turn_x_ath ONLY, scored 0.7436; radar-9, the
+// two-stage model #75, scored 0.7160; radar-8, the Borda-weighted fusion #33, scored
+// 0.6316; the fusion ranked by percentile, the two-stage predicts the value directly.)
 //// radar-7 (3 Dec 2026) changes nothing in the fit: the fresh kit (level 94) was re-checked
 // the same day — the snapshot is byte-identical (2026-11-14, sha256 42a71213…, 758 protocols),
 // competition.yaml is byte-identical (the rubric is unchanged), only the harness/scorer versions
@@ -177,8 +211,10 @@
 
 import { SIGNALS, SIGNALS_AS_OF } from './signals.ts';
 import { TURN90 } from './turn90.ts';
+import { TURN30 } from './turn30.ts';
 import { ACCDIST217 } from './accdist217.ts';
 import { CHAINTVL263 } from './chaintvl263.ts';
+import { OWNGROWTH90 } from './owngrowth90.ts';
 
 /** The snapshot's protocol entry: exactly the ten fields the sealed input carries. */
 export interface SnapshotProtocol {
@@ -241,7 +277,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-13';
+export const MODEL_VERSION = 'radar-14';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -291,10 +327,10 @@ export interface OddsFit {
   iterations: number;
 }
 
-/** The two-stage fit: the stage-1 fit (radar-12's gamma fit, unchanged in radar-13), the stage-2 OLS coefficients, the band cuts and the train band means of the stage-2 score. */
+/** The two-stage fit: the stage-1 fit (radar-12's gamma fit, unchanged in radar-14), the stage-2 OLS coefficients, the band cuts and the train band means of the stage-2 score. */
 export interface TwoStageFit {
   valueFit: ValueFit;
-  /** [intercept, logTurnLag31Oct, logPrice31OctATH, log1pMom90, catLOO, rsiBinLag14, turn_x_ath, accDistResid, coupling217_spear, chainTvlSimple263_win1_99]. */
+  /** [intercept, logTurnLag31Oct, logPrice31OctATH, log1pMom90, catLOO, rsiBinLag14, turn_x_ath, accDistResid, coupling217_spear, chainTvlSimple263_win1_99, turn30x90_inter_clean, ownGrowth90d_residV263]. */
   beta: number[];
   /** The same coefficients times the train standard deviation of each feature. */
   betaStd: number[];
@@ -318,7 +354,22 @@ export interface TwoStageFit {
    * at, and the TRAIN 1-99% quantiles that clip it before stage 2 (recomputed per
    * train split; a test protocol is clipped at its own train's bounds). */
   chainTvl: { medCTG: number; winLo: number; winHi: number };
-  /** The stage-2 R² on train: how much of the stage-1 residual the nine signals explain. */
+  /** The #393 clean interaction (radar-14): the OLS of logTurn30d on [1,
+   * logTurnLag31Oct, logMcap31] (fit on train) and the train median logTurn30d is
+   * imputed at; the train mean/sd of the two turnover residuals, which z-score the
+   * product; and the OLS of the product on [1, resid30, resid90] (fit on train)
+   * that cleans it. */
+  turn30x90Clean: {
+    betaResid30: number[];
+    medTurn30: number;
+    interZ: { m30: number; s30: number; m90: number; s90: number };
+    betaInterClean: number[];
+  };
+  /** The #397 clean own-growth (radar-14): the OLS of ownGrowth90d on [1,
+   * logTurnLag31Oct, logMcap31, chainTvlSimple263_win1_99] (fit on train) and the
+   * train median ownGrowth90d is imputed at. */
+  ownGrowth90Clean: { betaResidClean: number[]; medOwnGr: number };
+  /** The stage-2 R² on train: how much of the stage-1 residual the eleven signals explain. */
   r2train: number;
   peersUsed: number;
 }
@@ -839,6 +890,18 @@ function chainTvlSimpleOf(p: SnapshotProtocol): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
+/** A protocol's frozen 30-day turnover (#393), or null when it has none. */
+function logTurn30dOf(p: SnapshotProtocol): number | null {
+  const v = TURN30[p.slug]?.logTurn30d;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** A protocol's frozen own TVL growth 90d (#397), or null when it has none. */
+function ownGrowth90Of(p: SnapshotProtocol): number | null {
+  const v = OWNGROWTH90[p.slug]?.ownGrowth90d;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
 /** A protocol's logTurn90d_resid under a gamma fit: its 90-day turnover minus the OLS
  * prediction from its lagged turnover and 31 Oct market cap, with the train medians for
  * any missing field. Zero when the fit has no turnover-residual term. */
@@ -950,36 +1013,47 @@ export function impliedValue(
   return { implied, alpha, beta, growthPct, growthMult, valuePerTvl: round4(implied / protocol.tvl_usd), age };
 }
 
-// ---------------------------------------------------------------- two-stage model (radar-13)
+// ---------------------------------------------------------------- two-stage model (radar-14)
 //
-// The round-7 final assembly v17 (V17a-winsor, builder #350): stage 1 is the radar-4
+// The round-8 final assembly v18 (C393cOGc, builder #400): stage 1 is the radar-4
 // regression plus gamma times logTurn90d_resid (the turnover-residual, fitted on train
-// only), stage 2 is one OLS of the stage-1 residual on nine signals, fitted on live-token
-// peers only, inside four log-TVL bands — and the board's implied value is the stage-2
-// prediction itself, not a percentile mapped to dollars. This is a verbatim port of the
-// sweep's eval350.mjs variant (V17aW) (v16 + chainTvlSimple263_win1_99), so
-// validate() reproduces the sweep's numbers (0.8331 / 0.7961, mean 0.8146; S3 0.8402)
-// from this code alone. The signals are the frozen CoinGecko fields in lib/signals.ts,
-// lib/turn90.ts, lib/accdist217.ts and lib/chaintvl263.ts, as of the snapshot date; a
-// protocol with no signal reads the imputation the sweep used (turnover, ATH, 90-day
-// turnover, 31 Oct market cap, accDist, coupling-Spearman and chain-TVL growth: the
-// train median; momentum: 0, i.e. no momentum; RSI bin: 0, neutral). accDistResid is
-// the OLS residual of accDist on [1, lagged turnover, log market cap at 31 Oct], fit on
-// train only (its coefficients are stored on the fit, so a scored protocol uses the same
-// residualization as its train). chainTvlSimple263_win1_99 is the chain-TVL simple
-// growth winsorized at the TRAIN 1-99% quantiles (quantile by linear interpolation, the
-// sweep's definition; the bounds are stored on the fit, so a scored protocol is clipped
-// at its own train's bounds). The band cuts and the band means of the stage-2 score come
-// from train only — a test protocol's band is found from its own TVL, never from its
-// market cap. turn_x_ath is the centered product (mean train) of the imputed lagged
-// turnover and lagged ATH fields, clipped in magnitude to the 95th percentile of
-// |turn_x_ath| on train (sign kept); the centering means and the clip quantile are stored
-// on the fit (interMeans, clipQ95) so a scored protocol uses the same center and clip as
-// its train. The bottom band takes no band adjustment (varB): its final log value is the
-// stage-1 log plus the stage-2 score itself.
+// only), stage 2 is one OLS of the stage-1 residual on eleven signals, fitted on
+// live-token peers only, inside four log-TVL bands — and the board's implied value is
+// the stage-2 prediction itself, not a percentile mapped to dollars. This is a verbatim
+// port of the sweep's eval400.mjs variant (C393cOGc) (v17 + turn30x90_inter_clean +
+// ownGrowth90d_residV263), so validate() reproduces the sweep's numbers (0.8779 /
+// 0.8068, mean 0.8423; S3 0.8683) from this code alone. The signals are the frozen
+// CoinGecko fields in lib/signals.ts, lib/turn90.ts, lib/turn30.ts, lib/accdist217.ts,
+// lib/chaintvl263.ts and lib/owngrowth90.ts, as of the snapshot date; a protocol with
+// no signal reads the imputation the sweep used (turnover, ATH, 90-day turnover,
+// 30-day turnover, 31 Oct market cap, accDist, coupling-Spearman, chain-TVL growth
+// and own TVL growth: the train median; momentum: 0, i.e. no momentum; RSI bin: 0,
+// neutral). accDistResid is the OLS residual of accDist on [1, lagged turnover, log
+// market cap at 31 Oct], fit on train only (its coefficients are stored on the fit,
+// so a scored protocol uses the same residualization as its train).
+// chainTvlSimple263_win1_99 is the chain-TVL simple growth winsorized at the TRAIN
+// 1-99% quantiles (quantile by linear interpolation, the sweep's definition; the
+// bounds are stored on the fit, so a scored protocol is clipped at its own train's
+// bounds). turn30x90_inter_clean (#393c) is the z-product of the two turnover
+// residuals — z(logTurn30d_resid) x z(turn90d_resid), z-scored on train only —
+// residualized on train vs [1, resid30, resid90]; the 90-day residual is the same
+// one stage 1 uses (logTurn90dResidOf), recomputed by the sweep inside stage 2 from
+// the identical train and formula. ownGrowth90d_residV263 (#397c) is the protocol's
+// own TVL growth residualized on train vs [1, lagged turnover, log market cap at
+// 31 Oct, chainTvlSimple263_win1_99] — the clean variant, which already discards the
+// chain-TVL component. Both new residualizations' coefficients and the z-product's
+// train mean/sd are stored on the fit, so a scored protocol uses the same
+// residualization as its train. The band cuts and the band means of the stage-2 score
+// come from train only — a test protocol's band is found from its own TVL, never from
+// its market cap. turn_x_ath is the centered product (mean train) of the imputed
+// lagged turnover and lagged ATH fields, clipped in magnitude to the 95th percentile
+// of |turn_x_ath| on train (sign kept); the centering means and the clip quantile are
+// stored on the fit (interMeans, clipQ95) so a scored protocol uses the same center
+// and clip as its train. The bottom band takes no band adjustment (varB): its final
+// log value is the stage-1 log plus the stage-2 score itself.
 
 /** The stage-2 feature names, in the order the coefficients run. */
-export const TWOSTAGE_FEATURES = ['logTurnLag31Oct', 'logPrice31OctATH', 'log1pMom90', 'catLOO', 'rsiBinLag14', 'turn_x_ath', 'accDistResid', 'coupling217_spear', 'chainTvlSimple263_win1_99'];
+export const TWOSTAGE_FEATURES = ['logTurnLag31Oct', 'logPrice31OctATH', 'log1pMom90', 'catLOO', 'rsiBinLag14', 'turn_x_ath', 'accDistResid', 'coupling217_spear', 'chainTvlSimple263_win1_99', 'turn30x90_inter_clean', 'ownGrowth90d_residV263'];
 
 /** A protocol's frozen signal fields, or an empty record when its source had none. */
 function signalOf(p: SnapshotProtocol): { logTurnLag31Oct?: number; logPrice31OctATH?: number; mom90Lag30?: number; catLOO?: number; rsi14Lag14?: number } {
@@ -1071,8 +1145,8 @@ function olsMulti(X: number[][], y: number[]): number[] {
 
 /**
  * The two-stage fit on `train`: stage 1 is the radar-12 gamma fit (unchanged in
- * radar-13); stage 2 is the OLS of the stage-1 residual (log market cap minus the
- * stage-1 log value) on the nine signals, with the train medians for the imputed
+ * radar-14); stage 2 is the OLS of the stage-1 residual (log market cap minus the
+ * stage-1 log value) on the eleven signals, with the train medians for the imputed
  * features; the log-TVL bands are the train quartiles (4 bands), and each band's mean
  * stage-2 score is the train mean in that band. Nothing but train is read: the cuts,
  * the coefficients, the centering means, the clip quantile and the band means are all
@@ -1082,7 +1156,11 @@ function olsMulti(X: number[][], y: number[]): number[] {
  * then clipped in magnitude to the 95th percentile of |turn_x_ath| on train (eval200,
  * #157). chainTvlSimple263_win1_99 is the chain-TVL simple growth winsorized at the
  * TRAIN 1-99% quantiles (eval350, #310): the quantiles are recomputed per train split
- * and a test protocol is clipped at its own train's bounds.
+ * and a test protocol is clipped at its own train's bounds. turn30x90_inter_clean is
+ * the z-product of the two turnover residuals, residualized on train vs [1, resid30,
+ * resid90] (eval400, #393c); ownGrowth90d_residV263 is the own TVL growth
+ * residualized on train vs [1, lagged turnover, log market cap at 31 Oct,
+ * chainTvlSimple263_win1_99] (eval400, #397c).
  */
 export function fitTwoStage(
   snapshot: Snapshot,
@@ -1123,6 +1201,49 @@ export function fitTwoStage(
     const v = chainTvlSimpleOf(p) ?? medCTG!;
     return Math.min(winHi, Math.max(winLo, v));
   };
+  // #159/#393: logTurn30d_resid — the OLS residual of logTurn30d on [1,
+  // logTurnLag31Oct, logMcap31], fit on train only (the #103 lesson: the
+  // residualization is part of the fit, never of the test set); the 90-day
+  // residual is the same one stage 1 uses (logTurn90dResidOf, from the identical
+  // train and formula — the sweep recomputes it inside stage 2).
+  const medTurn30 = medianOf(train.map(logTurn30dOf).filter((v): v is number => v !== null));
+  const turn30Imp = (p: SnapshotProtocol): number => logTurn30dOf(p) ?? medTurn30!;
+  const betaResid30 = olsMulti(
+    train.map((p) => [1, turnImp(p), mc31Imp(p)]),
+    train.map(turn30Imp),
+  );
+  const residTurn30 = (p: SnapshotProtocol): number =>
+    turn30Imp(p) - (betaResid30[0]! + betaResid30[1]! * turnImp(p) + betaResid30[2]! * mc31Imp(p));
+  // #393: the z-product z(resid30) x z(resid90), z-scored on train only, and its
+  // clean variant X393c — the OLS residual of the product on [1, resid30,
+  // resid90], fit on train only (the CSBR #293 / #365c pattern).
+  const resid90B = (p: SnapshotProtocol): number => logTurn90dResidOf(valueFit, p);
+  const r30Train = train.map(residTurn30);
+  const r90Train = train.map(resid90B);
+  const m30 = meanList(r30Train);
+  const s30 = sdList(r30Train) || 1;
+  const m90 = meanList(r90Train);
+  const s90 = sdList(r90Train) || 1;
+  const inter393 = (p: SnapshotProtocol): number =>
+    ((residTurn30(p) - m30) / s30) * ((resid90B(p) - m90) / s90);
+  const betaInterClean = olsMulti(
+    train.map((p) => [1, residTurn30(p), resid90B(p)]),
+    train.map(inter393),
+  );
+  const inter393Clean = (p: SnapshotProtocol): number =>
+    inter393(p) - (betaInterClean[0]! + betaInterClean[1]! * residTurn30(p) + betaInterClean[2]! * resid90B(p));
+  // #397c: ownGrowth90d_residV263 — the OLS residual of ownGrowth90d on [1,
+  // logTurnLag31Oct, logMcap31, chainTvlSimple263_win1_99], fit on train only.
+  // The chain-TVL term is the WINSORIZED one that enters v17, because the
+  // component is tested as it stands in the assembly.
+  const medOwnGr = medianOf(train.map(ownGrowth90Of).filter((v): v is number => v !== null));
+  const ownGrImp = (p: SnapshotProtocol): number => ownGrowth90Of(p) ?? medOwnGr!;
+  const betaResidOwnGrClean = olsMulti(
+    train.map((p) => [1, turnImp(p), mc31Imp(p), ctgWinOf(p)]),
+    train.map(ownGrImp),
+  );
+  const residOwnGrClean = (p: SnapshotProtocol): number =>
+    ownGrImp(p) - (betaResidOwnGrClean[0]! + betaResidOwnGrClean[1]! * turnImp(p) + betaResidOwnGrClean[2]! * mc31Imp(p) + betaResidOwnGrClean[3]! * ctgWinOf(p));
   const baseFeat = (p: SnapshotProtocol): number[] => [
     logTurnLagOf(p) ?? medTurn!,
     logPriceAthLagOf(p) ?? medAth!,
@@ -1143,7 +1264,7 @@ export function fitTwoStage(
     const raw = rawTurnAthOf(p);
     return Math.min(clipQ95, Math.max(-clipQ95, raw));
   };
-  const feat = (p: SnapshotProtocol): number[] => [...baseFeat(p), turnAthOf(p), residAD(p), couplImp(p), ctgWinOf(p)];
+  const feat = (p: SnapshotProtocol): number[] => [...baseFeat(p), turnAthOf(p), residAD(p), couplImp(p), ctgWinOf(p), inter393Clean(p), residOwnGrClean(p)];
   const pred1 = (p: SnapshotProtocol): number => Math.log(impliedValue(p, snapshot.as_of, valueFit, model).implied);
   const resid = train.map((p) => Math.log(p.mcap_usd!) - pred1(p));
   const X = train.map((p) => [1, ...feat(p)]);
@@ -1183,12 +1304,19 @@ export function fitTwoStage(
     clipQ95,
     accDist: { betaResid: betaResidAD, medAD: medAD!, medCoupl: medCoupl! },
     chainTvl: { medCTG: medCTG!, winLo, winHi },
+    turn30x90Clean: {
+      betaResid30,
+      medTurn30: medTurn30!,
+      interZ: { m30, s30, m90, s90 },
+      betaInterClean,
+    },
+    ownGrowth90Clean: { betaResidClean: betaResidOwnGrClean, medOwnGr: medOwnGr! },
     r2train,
     peersUsed: train.length,
   };
 }
 
-/** A protocol's nine stage-2 features under a fit (train medians for the imputed ones, train means centering the interaction, the fit's clip on the interaction's magnitude, the fit's winsor bounds on the chain-TVL growth). */
+/** A protocol's eleven stage-2 features under a fit (train medians for the imputed ones, train means centering the interaction, the fit's clip on the interaction's magnitude, the fit's winsor bounds on the chain-TVL growth). */
 export function twoStageFeatures(fit: TwoStageFit, p: SnapshotProtocol): number[] {
   const base = [
     logTurnLagOf(p) ?? fit.meds.turn,
@@ -1211,7 +1339,25 @@ export function twoStageFeatures(fit: TwoStageFit, p: SnapshotProtocol): number[
   const residAD = ad - (b[0]! + b[1]! * turn + b[2]! * mc31);
   const coupl = couplingSpearOf(p) ?? fit.accDist.medCoupl;
   const ctg = Math.min(fit.chainTvl.winHi, Math.max(fit.chainTvl.winLo, chainTvlSimpleOf(p) ?? fit.chainTvl.medCTG));
-  return [...base, Math.min(fit.clipQ95, Math.max(-fit.clipQ95, raw)), residAD, coupl, ctg];
+  // #393c: turn30x90_inter_clean — the 30-day turnover residual (same OLS as
+  // the fit's, train medians for any missing field) times the 90-day residual
+  // stage 1 uses, z-scored on the fit's train mean/sd, then cleaned vs [1,
+  // resid30, resid90] with the fit's coefficients. #397c:
+  // ownGrowth90d_residV263 — the own TVL growth minus its OLS prediction from
+  // the protocol's lagged turnover, 31 Oct market cap and winsorized chain-TVL
+  // growth, with the fit's coefficients.
+  const t30 = logTurn30dOf(p) ?? fit.turn30x90Clean.medTurn30;
+  const b30 = fit.turn30x90Clean.betaResid30;
+  const resid30 = t30 - (b30[0]! + b30[1]! * turn + b30[2]! * mc31);
+  const resid90 = logTurn90dResidOf(fit.valueFit, p);
+  const z = fit.turn30x90Clean.interZ;
+  const inter = ((resid30 - z.m30) / z.s30) * ((resid90 - z.m90) / z.s90);
+  const bic = fit.turn30x90Clean.betaInterClean;
+  const interClean = inter - (bic[0]! + bic[1]! * resid30 + bic[2]! * resid90);
+  const og = ownGrowth90Of(p) ?? fit.ownGrowth90Clean.medOwnGr;
+  const boc = fit.ownGrowth90Clean.betaResidClean;
+  const ogClean = og - (boc[0]! + boc[1]! * turn + boc[2]! * mc31 + boc[3]! * ctg);
+  return [...base, Math.min(fit.clipQ95, Math.max(-fit.clipQ95, raw)), residAD, coupl, ctg, interClean, ogClean];
 }
 
 /** A protocol's stage-2 score under a fit: the OLS prediction of its stage-1 residual. */
@@ -1554,7 +1700,7 @@ export function validate(snapshot: Snapshot, model: ModelConstants = MODEL): Val
   });
   // The two-stage (band-adjust + varB) model: fitted on train, scored on the test set only.
   // The per-split raw values are kept for the mean, so the mean is the mean of the
-  // unrounded splits, as the sweep reported it (0.8331 / 0.7961, mean 0.8146).
+  // unrounded splits, as the sweep reported it (0.8779 / 0.8068, mean 0.8423).
   const tsRaw: number[] = [];
   const tsWithinRaw: number[] = [];
   const spearmanSplits: SpearmanSplitResult[] = splits.map((s) => {
