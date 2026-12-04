@@ -1,4 +1,89 @@
-# Build log — token radar (radar-12)
+# Build log — token radar (radar-13)
+
+## 2026-12-04 — radar-13 (v17): round-7 final assembly (V17a-winsor), saved to the repo
+
+- Order: user 4 Des 11:02 WIB (lanjut ronde demi ronde, simpan yang terbaik)
+  + hasil final ronde 7 (50/50, koordinator selesai ~21:22 WIB) + adopsi #350
+  — port v17 varian (V17a-winsor, #310) = v16 + chainTvlSimple263_win1_99
+  (#263, winsorisasi #310) ke repo sebagai radar-13. Build + commit only:
+  NO bundle, NO submit (hard submit rule, user 3 Des 06:19 WIB: no submit
+  below held-out Spearman 0.88; 0.8146 < 0.88).
+- Fresh kit (4 Des, kit level 108, sha256
+  3a79401844972c7877856f36e3e24c314847abb6fd0dbb80740e000658664eb9, verified
+  against header x-kit-tarball-sha256 — tarball BARU vs kit v16
+  (c42adfd7..., level 103): level naik 103 -> 108, tapi snapshot STILL
+  byte-identical (2026-11-14, sha256
+  42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols, 40 watchlist); competition.yaml byte-identical (sha256
+  86f07ff7bdbc8699f3afae270c3b4401a198395ec83db05e4109f4616165e188, rubric
+  unchanged). Jadi bump kit hanya harness/scorer, bukan data.
+- What radar-13 changes: stage 2 gains one orthogonal regressor (the 9th)
+  on top of the unchanged v16 stage 1 (gamma fit-all 0.419, stage-1 R²
+  0.337): chainTvlSimple263_win1_99 (#263 + #310), the chain-TVL simple
+  growth of the protocol's chains (DefiLlama chain TVL, 2 Aug-31 Oct 2026:
+  sum over chains of the protocol's 31 Oct TVL share times (chain TVL 31
+  Oct / chain TVL 2 Aug - 1)), winsorized at the TRAIN 1-99% quantiles
+  before stage 2 (quantiles recomputed per train split, test untouched).
+  A suppressor (beta fit-all -1.4686, negative on 53/53 sweep fits; the
+  raw split alone scores ~0, rank -0.13 vs the target). One new frozen
+  field in lib/chaintvl263.ts (generated from builder #263's
+  chain-tvl-growth.json, full precision, byte-verified): chainTvlSimple
+  (110/113 peers; null: chutes, gravity-bridge, uranium.io — train-median
+  imputed). Winsor bounds fit-all -0.5035 / 1.2150; 4 peers clipped:
+  ekubo, fables, looped-hype, tectonic. Full-fit stage-2 betas [1.0885,
+  0.106, 0.1806, 0.9957, 1.8467, 1.0774, -0.0508, -1.2682, 1.78, -1.4686];
+  stage-2 R² train 0.5266 (was 0.489). The winsorization itself is worth
+  almost nothing vs the raw signal (S3 -0.0002, fresh 25/50) — the win is
+  the signal itself on S3 and the random confirmations, not the clip.
+  Rejected / not used: V17a polos (tanpa winsor, kalah rata-3 -0.0005),
+  #328 RCraw dan #341 (tidak dipakai).
+- CAVEAT WAJIB: headline rata-2 v17 (0.8146) TETAP DI BAWAH v16 (0.8174,
+  -0.0028). v16 tetap patokan aturan keras (baseline submit) sampai ada
+  rakitan yang mengalahkan headline 0.8174. v17 adalah baseline KERJA
+  (menang S3 + rata-3 + semua konfirmasi acak), bukan juara headline.
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): two-stage Spearman 0.8331 / 0.7961, mean 0.8146 — exact
+  match with the sweep (#350, 4 desimal). Radar-4 unchanged at 0.4945 /
+  0.4792, mean 0.4869; Brier 0.1881 / 0.2128 reverse (odds untouched).
+  Third fixed split S3 (seed 99991, test set verified identical to the
+  round-7 record): 0.8402; three-split mean 0.8232 (sweep, unrounded).
+  Fresh 50 random splits: two-stage mean 0.7987, beats radar-4 on 50/50;
+  fresh 50 with a new seed: 0.8026. Nested 5-fold CV (seed 424242): 0.8288
+  (folds 0.8617 / 0.8162 / 0.7599 / 0.8487 / 0.8577 — identical to the
+  sweep); nested 10-fold: 0.8285. Within-band Spearman: two-stage mean
+  0.7281 (was 0.7073).
+- Board change: rank-1 is still Sentora Curator but $206,659,198 (was
+  $207,135,871); top-10 now Sentora Curator, Steakhouse Financial,
+  Gauntlet, Veda, Nonce Capital, Upshift, USDD, Bittensor dTAO, RockawayX,
+  Noble; total implied $2,316,110,670, top-10 $911,859,433; verdicts FARM
+  22 / WATCH 140 / SKIP 36; best farm still Veda, Steakhouse Financial,
+  USDD, BitFi Basis, Sentora Curator; rising / new-large / most-likely
+  lists unchanged; Dexs rows 21.
+- Honest limit, stated in the code, the dashboard and the README:
+  turnover, ATH, momentum, the volume split, the TVL-price coupling and
+  the chain-TVL growth exist only for protocols that already have a
+  token. A board row has no token yet, so it reads none of them —
+  turnover, ATH, 90-day turnover, 31 Oct market cap, accDist,
+  couplingSpear and chainTvlSimple imputed at the fitted train median,
+  momentum at 0 — and its order comes from the fitted two-stage applied
+  to TVL, category and growth. The 0.8146 is measured on live peers, not
+  on the board. 0.8146 is still 0.0654 short of 0.88 (0.0960 on fresh
+  splits). Target 0.88 NOT reached — NOT submitted.
+- Verification: main.ts twice byte-identical; gate 7/7 PASS (dashboard
+  65,012 bytes; dossier text 65,212 / 65,536); Playwright 18/18 PASS
+  (sandbox check compares the top 10, since radar-13's top 3 are also the
+  regression-alone top 3: strength 0 re-ranks the top 10 at position 5 —
+  Nonce Capital vs USDD — reset restores); screenshots retaken 3/3
+  (176.4 / 226.6 / 152.5 KiB) and visually inspected — board (Sentora
+  Curator #1 $206.7M, radar-13 header), detail (Sentora: stage-1 19.052,
+  stage-2 +0.094, band 4 of 4, gamma 0.419), filtered Dexs (21 rows).
+  Inspection caught a stale "eight lagged signals" in the detail drawer
+  (dashboard/app.js) — fixed to "nine" and the screenshots retaken once
+  more before the final main.ts runs. 0 curl mentions in the entry code
+  files. No API key used or printed in this build; no third-party
+  promotion anywhere. Playwright ran with TMPDIR under the workspace, as
+  in the radar-9/radar-10/radar-11/radar-12 saves (/tmp fills up
+  otherwise).
 
 ## 2026-12-04 — radar-12 (v16): round-5 final assembly (variant CS), saved to the repo
 
