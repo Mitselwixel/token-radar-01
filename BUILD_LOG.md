@@ -1,4 +1,105 @@
-# Build log — token radar (radar-14)
+# Build log — token radar (radar-15)
+
+## 2026-12-05 — radar-15 (v19): round-10 final assembly (D452c, #500), saved to the repo
+
+- Order: user 4 Des 11:02 WIB (lanjut ronde demi ronde, simpan yang terbaik)
+  + hasil final ronde 10 (50/50, koordinator selesai ~03:31 WIB) + adopsi #500
+  — port v19 varian D452c (parent decision: D452c, BUKAN C452c; keduanya
+  efektif seri, C452c rata-2 0.8512 / rata-3 0.8647, D452c rata-2 0.8519 /
+  rata-3 0.8640 — D452c lebih tinggi di rata-2, metrik aturan keras,
+  +0.0007, DAN menang kedua fresh berpasangan (t=+1.60/+2.31) dan nested-10
+  (+0.0044), dengan gerbang terbukti bit-identik dengan C452c) = V451D +
+  chainLOO_residV263 ke repo sebagai radar-15. Build + commit only: NO
+  bundle, NO submit (hard submit rule, user 3 Des 06:19 WIB: no submit
+  below held-out Spearman 0.88; 0.8519 < 0.88).
+- Fresh kit (5 Des ~03:51 WIB, kit level 115, sha256
+  92539e717d7e25d76716060fcc0a0677810ace6fb3c558ed64ed27844025f930, verified
+  against header x-kit-tarball-sha256 — tarball BARU vs kit v18
+  (89b3c58b..., level 109): level naik 109 -> 115, tapi snapshot STILL
+  byte-identical (2026-11-14, sha256
+  42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols, 40 watchlist); competition.yaml byte-identical (sha256
+  86f07ff7bdbc8699f3afae270c3b4401a198395ec83db05e4109f4616165e188, rubric
+  unchanged). Jadi bump kit hanya harness/scorer, bukan data.
+- What radar-15 changes: stage 1 gains a second term (gamma2 2.392 fit-all
+  on the ORIGINAL catLOO level, #62; gamma 0.419 -> 0.3896, stage-1 R²
+  0.337 -> 0.354) and stage 2 gains one orthogonal regressor (the 12th),
+  chainLOO_residV263 (#452c) — chainLOO30d = log((Tot_c*(31 Okt) - own(31
+  Okt)) / (Tot_c*(1 Okt) - own(1 Okt))), c* = chain utama pangsa TVL
+  terbesar 31 Okt (kunci BASE), residualized OLS vs [1, turnLag, logMcap31,
+  V263smp-win]. The structure alone adds almost nothing (+0.0006/+0.0003)
+  — the signal is chainLOO — but the two stack additively: +0.0096
+  headline over v18. One new frozen table, generated from the sweep
+  formula and byte-verified (109 values, 0 mismatches, slugs match the 113
+  peers exactly): lib/chainloo.ts (chainLOO30d, 109/113 peers; nulls:
+  astar-dapps-staking, chutes, gravity-bridge, uranium.io). The raw
+  chainLOO scores 0.8481/0.8618 alone and the clean one 0.8512/0.8647; only
+  the clean variant passes the gate (raw fails s2 vs V263smp-win 0.5052,
+  resid-only fails s1 vs turnLag 0.5059). Full-fit stage-2 betas [0.7266,
+  0.0761, 0.1977, 1.0587, -0.1969, 1.2266, -0.0589, -1.0643, 1.7377,
+  -1.6242, -0.2465, -0.3738, 0.9706]; stage-2 R² train 0.5888 (was
+  0.5791). W0995B NOT adopted (mechanical candidate only, S3 margin
+  +0.0003 = noise).
+- CAVEAT WAJIB: headline rata-2 v19 (0.8519) MENGALAHKAN v18 (0.8423,
+  +0.0096) — v19 adalah patokan aturan keras BARU (baseline submit) dan
+  baseline kerja baru untuk ronde 11. Tapi 0.8519 MASIH 0.0281 di bawah
+  0.88 (0.0727 di bawah pada fresh splits) — target TIDAK tercapai, TIDAK
+  submit. Caveat jujur: gerbang ortogonalitas sinyal baru TIPIS — per-split
+  maks 0.4884 di s1 vs turnLag, margin 0.0116 dari ambang 0.5, terkonfirmasi
+  identik oleh TIGA verifikasi independen (#452/#491/#500), dan lolos juga
+  di bawah set gerbang yang lebih ketat (maks kedua 0.4195 s2 vs
+  logMcap31); gain s1 tidak bertahan di drop-5 (leverage ekubo, chainLOO
+  -2.12, outlier Starknet); D452c vs C452c seri praktis (C452c menang
+  rata-3 +0.0007, S3 +0.0034, nested-5 +0.0028 dan lebih sederhana — bila
+  parent lebih percaya S3, C452c pilihan yang benar).
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): two-stage Spearman 0.8842 / 0.8196, mean 0.8519 — exact
+  match with the sweep (#500, 4 desimal). Radar-4 unchanged at 0.4945 /
+  0.4792, mean 0.4869; Brier 0.1881 / 0.2128 reverse (odds untouched).
+  Third fixed split S3 (seed 99991, test set verified identical to the
+  round-10 record): 0.8882; three-split mean 0.8640 (sweep, unrounded).
+  Fresh 50 random splits: two-stage mean 0.8073, beats radar-4 on 50/50;
+  fresh 50 with a new seed: 0.8159. Nested 5-fold CV (seed 424242): 0.8513
+  (folds 0.8745 / 0.8775 / 0.7777 / 0.8735 / 0.8532 — identical to the
+  sweep); nested 10-fold: 0.8810. Within-band Spearman: two-stage mean
+  0.7564 (was 0.7384). Stage-1 fit-all: gamma 0.3896, gamma2 2.392 (cocok
+  #451), beta 0.7642, R² 0.354 (cocok #451: 0.3545).
+- Board change: rank-1 is still Steakhouse Financial $279,542,889 (was
+  $289,226,533 — the new model re-ranks the board); top-10 now Steakhouse
+  Financial, Sentora Curator, Gauntlet, Veda, Nonce Capital, K3 Capital,
+  Upshift, USDD, Bittensor dTAO, Noble (was RockawayX at #10); total
+  implied $3,094,361,393, top-10 $1,253,357,036; verdicts FARM 32 / WATCH
+  135 / SKIP 31; best farm still Veda, Steakhouse Financial, USDD, BitFi
+  Basis, Polymarket International; rising list unchanged (Shift DeFi,
+  NUVA, Theo Network thBill, August Digital, 3Jane Lending); new-large
+  unchanged (Nonce Capital, Bittensor dTAO, Theo Network thUSD, Galaxy
+  Curation, Valos); Dexs rows 21.
+- Honest limit, stated in the code, the dashboard and the README:
+  turnover, ATH, momentum, the volume split, the TVL-price coupling, the
+  chain-TVL growth, the 30-day turnover, the own TVL growth and the
+  chain-LOO growth exist only for protocols that already have a token. A
+  board row has no token yet, so it reads none of them — turnover, ATH,
+  90-day turnover, 31 Oct market cap, accDist, couplingSpear,
+  chainTvlSimple, logTurn30d, ownGrowth90d and chainLOO30d imputed at the
+  fitted train median, momentum at 0 — and its order comes from the fitted
+  two-stage applied to TVL, category and growth. The 0.8519 is measured on
+  live peers, not on the board. 0.8519 is still 0.0281 short of 0.88.
+  Target 0.88 NOT reached — NOT submitted.
+- Verification: main.ts twice byte-identical (out-e == out-f; out-a == out-e
+  except the dossier + screenshots, which embed the new shots); gate 7/7
+  PASS (dashboard 66,135 bytes; dossier text 65,457 / 65,536 — headroom
+  only 79 bytes, no further dashboard text); Playwright 18/18 PASS
+  (sandbox check compares the top 10 — radar-15's top 3 differ from the
+  regression-alone top 3 at position 1, and the top 10 first differ at
+  position 1 too — reset restores); screenshots retaken 3/3 (176.0 /
+  238.7 / 151.8 KiB) and visually inspected — board (Steakhouse Financial
+  #1 $279.5M, radar-15 header), detail (Steakhouse: stage-1 19.311,
+  stage-2 +0.137, band 4 of 4, gamma 0.3896, gamma2 2.392, "twelve lagged
+  signals"), filtered Dexs (21 rows, Bittensor dTAO first). 0 curl mentions
+  in the entry code files. No API key used or printed in this build; no
+  third-party promotion anywhere. Playwright ran with TMPDIR under the
+  workspace, as in the radar-9/radar-10/radar-11/radar-12/radar-13/radar-14
+  saves (/tmp fills up otherwise).
 
 ## 2026-12-04 — radar-14 (v18): round-8 final assembly (C393cOGc, #400), saved to the repo
 
