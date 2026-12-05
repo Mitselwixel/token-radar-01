@@ -1,4 +1,114 @@
-# Build log — token radar (radar-15)
+# Build log — token radar (radar-16)
+
+## 2026-12-05 — radar-16 (v20): round-12 final assembly (T598raw, #598/#600), saved to the repo
+
+- Order: user 5 Des 08:50 WIB, memilih opsi aturan literal dari laporan
+  final ronde 12: "Submit t598raw, lalu laporkan dapat rank berapa di entry
+  baru itu" — perintah submit SPESIFIK untuk entry ini (aturan keras
+  numerik: rata-2 0.8807 >= 0.88 DAN Brier 0.1881 tidak regresi). Save ini
+  HANYA build + commit: NO bundle, NO submit (submit dikerjakan top-level
+  setelah save).
+- Fresh kit (5 Des ~09:05 WIB, kit level 121, sha256
+  bb67837dee67a78f4fd9c6577109e88f374efc2d01e44f6910203914b27a550c,
+  verified against header x-kit-tarball-sha256 — tarball BARU vs kit v19
+  (92539e71..., level 115): level naik 115 -> 121, tapi snapshot STILL
+  byte-identical (2026-11-14, sha256
+  42a71213519479f3a180cc5010cbbf6bd18a2447fa0ad29e4c5122b6c9184393,
+  758 protocols, 40 watchlist); competition.yaml byte-identical (sha256
+  86f07ff7bdbc8699f3afae270c3b4401a198395ec83db05e4109f4616165e188,
+  rubric unchanged). Jadi bump kit hanya harness/scorer, bukan data.
+- What radar-16 changes: stage 1 UNCHANGED (gamma 0.3896, gamma2 2.392,
+  beta 0.7642, R² 0.354) and stage 2 gains FOUR regressors (the 13th to
+  16th): fees503_clip95 (#590) — chain-LOO fees growth clipped at the
+  train 1–99% quantiles (fit-all bounds [-6.9713, 4.0988], 4 peers
+  clipped: astar-dapps-staking, gravity-bridge, merlinswap,
+  thorchain-dex); stakingShare585_alt_raw (#585) — stak31/tvl31 raw
+  (share 0 is a TRUE value, 80 peers record exactly 0); catlooGrowth551_raw
+  (#551) — mean 90d category TVL growth excl. own, raw; and
+  catGrowthDisp580_residV263 (#580c) — category growth dispersion
+  residualized OLS vs [1, turnLag, logMcap31, V263smp-win]. Four new
+  frozen tables, generated from the sweep sources and byte-verified (0
+  mismatches; slugs match the 113 peers exactly): lib/fees503.ts (110
+  values; nulls: chutes, osmosis-dex, uranium.io), lib/stakingshare585.ts
+  (109; nulls: fables, team-finance, uranium.io, wise-token), lib/cat551.ts
+  (110; nulls: blur-bids, chutes, treehouse-protocol), lib/disp580.ts
+  (107; nulls: blur-bids, chutes, hegic, morpheusai, treehouse-protocol,
+  zyfai). Full-fit stage-2 betas [0.6012, 0.0633, 0.1873, 0.6743, -1.0492,
+  1.0474, -0.0564, -0.5765, 1.6822, -1.7069, -0.2301, -0.2902, 0.2669,
+  0.2381, 1.3746, -1.106, 0.6461]; the four new betas match #598 fit-all
+  exactly (clip +0.2381, alt +1.3746, cat551raw -1.106, disp +0.6461);
+  stage-2 R² train 0.6486 (was 0.5888). Headline +0.0288 over v19 — the
+  first assembly to cross 0.88 numerically.
+- CAVEAT WAJIB: T598raw DITOLAK koordinator ronde 12 (#598) dan penolakan
+  itu DIKONFIRMASI verifikasi independen dari nol (#600, 16 varian x 9 sel,
+  0 selisih > 0.0001): gagal S3 (-0.0036 vs v19), nested-10 (-0.0120 vs
+  v19), gerbang ketat (Pearson per-split maks 0.6983 clip~chainLOO s1;
+  pasangan maks 0.6249 cat551raw~disp580c s2), kembar bersih kolaps di
+  fresh-100 (t=-8.99/-7.79). mean551 adalah suku koreksi NEGATIF (-1.45,
+  hanya 2/53 fit positif), bukan sinyal positif. Disimpan + disubmit HANYA
+  atas perintah eksplisit user 5 Des 08:50 WIB (aturan literal, bukan
+  verdict AND-logic koordinator). Semua angka dilaporkan persis; tidak ada
+  konfirmasi yang diklaim yang tidak didukung data.
+- Replication (validate() from this code, same two fixed splits, same
+  definitions): two-stage Spearman 0.9026 / 0.8589, mean 0.8807 — exact
+  match with the sweep (#598/#600, 4 desimal). Radar-4 unchanged at 0.4945
+  / 0.4792, mean 0.4869; Brier 0.1881 / 0.2128 reverse (odds untouched).
+  Third fixed split S3 (seed 99991, test set verified identical to the
+  round-12 record): 0.8846; three-split mean 0.8820 (sweep, unrounded).
+  Fresh 50 random splits: two-stage mean 0.8114, beats radar-4 on 50/50;
+  fresh 50 with a new seed: 0.8190. Nested 5-fold CV (seed 424242): 0.8619
+  (folds 0.8765 / 0.9061 / 0.7549 / 0.8826 / 0.8893 — identical to the
+  sweep); nested 10-fold: 0.8690. Within-band Spearman: two-stage mean
+  0.8075 (was 0.7564). Stage-1 fit-all: gamma 0.3896, gamma2 2.392, beta
+  0.7642, R² 0.354 (unchanged from v19). Fit-all clip bounds -6.9713 /
+  4.0988, medClip 0.6172; medAlt 0.0000, medCat551 0.1549, medDisp 0.6023;
+  betaResidDispClean [1.1223, 0.0167, -0.0226, -0.1052].
+- Board change: rank-1 is still Steakhouse Financial $262,345,842 (was
+  $279,542,889 — the new model re-ranks the board); top-10 now Steakhouse
+  Financial, Sentora Curator, Gauntlet, Veda, USDD, Nonce Capital, Upshift,
+  Bittensor dTAO, K3 Capital, RockawayX (was Noble at #10 — RockawayX
+  returns); total implied $2,919,335,844, top-10 $1,199,356,069; verdicts
+  FARM 27 / WATCH 139 / SKIP 32; best farm now Veda, USDD, Steakhouse
+  Financial, Polymarket International, OpenTrade (was BitFi Basis at #4 —
+  OpenTrade replaces it); rising list unchanged (Shift DeFi, NUVA, Theo
+  Network thBill, August Digital, 3Jane Lending); new-large unchanged
+  (Nonce Capital, Bittensor dTAO, Theo Network thUSD, Galaxy Curation,
+  Valos); Dexs rows 21.
+- Honest limit, stated in the code, the dashboard and the README:
+  turnover, ATH, momentum, the volume split, the TVL-price coupling, the
+  chain-TVL growth, the 30-day turnover, the own TVL growth, the
+  chain-LOO growth, the chain-LOO fees growth, the staking share, the
+  category growth and the category growth dispersion exist only for
+  protocols that already have a token. A board row has no token yet, so it
+  reads none of them — turnover, ATH, 90-day turnover, 31 Oct market cap,
+  accDist, couplingSpear, chainTvlSimple, logTurn30d, ownGrowth90d,
+  chainLOO30d, fees503Clip, stakingShare585Alt, cat551Raw and disp580Clean
+  imputed at the fitted train median, momentum at 0 — and its order comes
+  from the fitted two-stage applied to TVL, category and growth. The
+  0.8807 is measured on live peers, not on the board. 0.8807 crosses 0.88
+  numerically (+0.0007) but FAILS the confirmations (S3 -0.0036, nested-10
+  -0.0120, strict gate Pearson 0.6983, clean twin t=-8.99/-7.79) — it is
+  submitted only on the user's explicit literal-rule order (5 Des 08:50
+  WIB), not on a coordinator adoption.
+- Verification: main.ts twice byte-identical (out-e == out-f; out-a == out-e
+  except the dossier + screenshots, which embed the new shots); gate 7/7
+  PASS (dashboard 66,699 bytes; dossier text 65,488 / 65,536 UTF-8 bytes —
+  headroom only 48 bytes; 22 of 717 app.js lines + index.html not shown to
+  the judge, 11 lines deeper than v19 because the dashboard grew 564
+  bytes); Playwright 18/18 PASS (sandbox check compares the top 10 —
+  radar-16's top 3 differ from the regression-alone top 3 at position 1,
+  and the top 10 first differ at position 1 too — reset restores);
+  screenshots retaken 3/3 (175.5 / 238.6 / 152.5 KiB) and visually
+  inspected — board (Steakhouse Financial #1 $262.3M, radar-16 header),
+  detail (Steakhouse: stage-1 19.311, stage-2 +0.074, band 4 of 4, gamma
+  0.3896, gamma2 2.392, "sixteen lagged signals"), filtered Dexs (21 rows,
+  Bittensor dTAO first). 0 curl mentions in the entry code files. No API
+  key used or printed in this build; no third-party promotion anywhere.
+  Playwright ran with TMPDIR under the workspace, as in the radar-9
+  through radar-15 saves (/tmp fills up otherwise). Incident: the first
+  Playwright run was OOM-killed mid-check (15/18 passed before the kill,
+  at the detail-drawer goto); the retry passed 18/18 — transient resource
+  pressure, not a page bug.
 
 ## 2026-12-05 — radar-15 (v19): round-10 final assembly (D452c, #500), saved to the repo
 

@@ -1,7 +1,7 @@
 // Token Radar — entry point (Node 22, standard library only).
 //
 // Reads the sealed snapshot of every protocol DefiLlama tracks, scores the pre-token protocols
-// with the radar-15 model in lib/model.ts (a two-stage model for implied value, a logistic regression for launch odds, a held-out Spearman ranking test, and a same-size-band peer comparison for every row), and writes the ranked board, the dashboard's
+// with the radar-16 model in lib/model.ts (a two-stage model for implied value, a logistic regression for launch odds, a held-out Spearman ranking test, and a same-size-band peer comparison for every row), and writes the ranked board, the dashboard's
 // data, the dashboard and its screenshots, and the dossier to the output directory.
 //
 //   node main.ts --input <snapshot.json | directory with snapshot.json>

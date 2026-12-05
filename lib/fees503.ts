@@ -1,0 +1,138 @@
+// Frozen per-protocol chain-LOO fees signal for the v20 stage-2
+// regressor (radar-16, final assembly #598/#600 — builder #503, C590clip).
+// The field is lagged to 31 Oct 2026; the snapshot's 14 Nov fields are the
+// target only and are never used here:
+//   fees503Raw — log((Tot_c*(31 Oct) - own(31 Oct)) / (Tot_c*(2 Aug) -
+//     own(2 Aug))), c* = the protocol's main chain by TVL share on 31 Oct,
+//     single-day DefiLlama fees, chain leave-one-out. Present for 110/113
+//     peers; null: chutes, osmosis-dex, uranium.io.
+// Stage 2 clips it at the TRAIN 1-99% quantiles (quantile by linear
+// interpolation, the sweep's definition; bounds stored on the fit, so a
+// scored protocol is clipped at its own train's bounds) and median-imputes
+// it on the clipped train values — the CLIP95 variant (c). Fit-all clip
+// bounds [-6.9713, 4.0988]; 4/113 peers clipped: astar-dapps-staking,
+// gravity-bridge, merlinswap, thorchain-dex. A protocol with no field here
+// reads the fitted train median for it, exactly as the research did.
+// Values are full precision: the held-out replication is rank-based, and
+// rounding could flip a near-tie.
+
+export const FEES503_AS_OF = '2026-11-14';
+
+/** One protocol's frozen chain-LOO fees field; absent when its source had none. */
+export interface Fees503Signals {
+  fees503Raw?: number;
+}
+
+/** The frozen chain-LOO fees table, by snapshot slug. */
+export const FEES503: Record<string, Fees503Signals> = {
+  'across': { fees503Raw: 0.617598 },
+  'acryptos': { fees503Raw: -1.111871 },
+  'ankr': { fees503Raw: 0.617767 },
+  'api3': { fees503Raw: 0.616949 },
+  'aquarius-stellar': { fees503Raw: 0.023465 },
+  'astar-dapps-staking': { fees503Raw: 6.792344 },
+  'aura': { fees503Raw: 0.617609 },
+  'b2-buzz': { fees503Raw: 0.851389 },
+  'babylon-protocol': { fees503Raw: 0.851389 },
+  'badger-dao': { fees503Raw: 0.617609 },
+  'beefy': { fees503Raw: 0.617609 },
+  'belt-finance': { fees503Raw: -1.111871 },
+  'benqi-lending': { fees503Raw: -0.350784 },
+  'bifi': { fees503Raw: -2.639057 },
+  'blur-bids': { fees503Raw: 0.617609 },
+  'brickken': { fees503Raw: -1.111871 },
+  'cap': { fees503Raw: 0.618637 },
+  'cbridge': { fees503Raw: 0.617609 },
+  'concentrator': { fees503Raw: 0.617609 },
+  'concrete': { fees503Raw: 0.624839 },
+  'convex-finance': { fees503Raw: 0.613634 },
+  'cronos-zkevm-bridge': { fees503Raw: 0.617609 },
+  'dolomite': { fees503Raw: 0.617477 },
+  'eigencloud': { fees503Raw: 0.617763 },
+  'ekubo': { fees503Raw: -5.741132 },
+  'enzyme-finance': { fees503Raw: 0.617581 },
+  'equilibria': { fees503Raw: 0.617609 },
+  'evaa-protocol': { fees503Raw: 0.816421 },
+  'exactly': { fees503Raw: 0.233454 },
+  'fables': { fees503Raw: -0.431306 },
+  'falcon-finance': { fees503Raw: 0.618137 },
+  'flying-tulip-lend': { fees503Raw: 0.617594 },
+  'frankencoin': { fees503Raw: 0.617084 },
+  'fuel-bridge': { fees503Raw: 0.617609 },
+  'fx-protocol': { fees503Raw: 0.617031 },
+  'gains-network': { fees503Raw: 0.175168 },
+  'gearbox': { fees503Raw: 0.617615 },
+  'gravity-bridge': { fees503Raw: -7.092989 },
+  'grove-finance': { fees503Raw: 0.195162 },
+  'harmonix-finance': { fees503Raw: 0.458077 },
+  'harvest-finance': { fees503Raw: 0.229799 },
+  'hegic': { fees503Raw: 0.103987 },
+  'hipo': { fees503Raw: 0.816558 },
+  'huma': { fees503Raw: 0.07492 },
+  'hydration-dex': { fees503Raw: -0.079028 },
+  'hyperlane': { fees503Raw: -1.111905 },
+  'index-coop': { fees503Raw: 0.617553 },
+  'infrared-finance': { fees503Raw: -0.69031 },
+  'inverse-finance-firm': { fees503Raw: 0.617644 },
+  'kaio': { fees503Raw: -0.047951 },
+  'kava-lend': { fees503Raw: -1.846356 },
+  'kinetic': { fees503Raw: 0.508846 },
+  'kyros': { fees503Raw: 0.081029 },
+  'lido': { fees503Raw: 0.620689 },
+  'liqwid': { fees503Raw: 0.848167 },
+  'looped-hype': { fees503Raw: 0.458077 },
+  'mansory': { fees503Raw: -1.111871 },
+  'manta-pacific': { fees503Raw: 0.617609 },
+  'merlins-seal': { fees503Raw: 0.851389 },
+  'merlinswap': { fees503Raw: -9.041267 },
+  'metalx-lending': { fees503Raw: -1.553821 },
+  'meth-protocol': { fees503Raw: 0.607418 },
+  'morpheusai': { fees503Raw: 0.617677 },
+  'obol': { fees503Raw: 0.614641 },
+  'pinksale': { fees503Raw: -1.112121 },
+  'polygon-bridge': { fees503Raw: 0.617609 },
+  'portal': { fees503Raw: 0.617612 },
+  'pumpbtc': { fees503Raw: 0.851389 },
+  'quickswap-dex': { fees503Raw: 0.018479 },
+  'railgun': { fees503Raw: 0.617638 },
+  're': { fees503Raw: 0.616726 },
+  'renzo': { fees503Raw: 0.617637 },
+  'reserve-protocol': { fees503Raw: 0.617496 },
+  'reservoir-protocol': { fees503Raw: -0.186897 },
+  'resolv-usr': { fees503Raw: 0.617609 },
+  'resupply': { fees503Raw: 0.617379 },
+  'rocket-pool': { fees503Raw: 0.618506 },
+  'sdai': { fees503Raw: 0.318596 },
+  'serum': { fees503Raw: 0.079693 },
+  'solomon-usdv': { fees503Raw: 0.079693 },
+  'solstice': { fees503Raw: 0.080741 },
+  'ssv-network': { fees503Raw: 0.618015 },
+  'stader': { fees503Raw: 0.618218 },
+  'starknet-bridge': { fees503Raw: 0.617609 },
+  'ston.fi': { fees503Raw: 0.821838 },
+  'streamflow': { fees503Raw: 0.079329 },
+  'stusdt': { fees503Raw: 0.504126 },
+  'superfluid': { fees503Raw: -0.161296 },
+  'sushiswap': { fees503Raw: 0.617586 },
+  'symbiosis': { fees503Raw: 0.503307 },
+  'synapse-cross-chain-bridge': { fees503Raw: 0.617609 },
+  'taiko-bridge': { fees503Raw: 0.617609 },
+  'team-finance': { fees503Raw: 0.617609 },
+  'tectonic': { fees503Raw: 0.052421 },
+  'thorchain-dex': { fees503Raw: 4.419996 },
+  'tornado-cash': { fees503Raw: 0.616612 },
+  'treehouse-protocol': { fees503Raw: 0.617559 },
+  'usd-ai': { fees503Raw: 0.130456 },
+  'usual-usd0': { fees503Raw: 0.61755 },
+  'veno-finance': { fees503Raw: -0.790189 },
+  'veranta': { fees503Raw: 0.232242 },
+  'waterneuron': { fees503Raw: 0.581065 },
+  'wise-token': { fees503Raw: 0.617607 },
+  'xdai-stake-bridge': { fees503Raw: 0.617609 },
+  'xsy': { fees503Raw: 0.229799 },
+  'yield-basis': { fees503Raw: 0.622299 },
+  'yield-yak-aggregator': { fees503Raw: -0.31543 },
+  'zama': { fees503Raw: 0.617609 },
+  'zerobase-cedefi': { fees503Raw: -1.111871 },
+  'zyfai': { fees503Raw: 0.22973 },
+};

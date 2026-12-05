@@ -1,4 +1,31 @@
-// The token radar's model (radar-15): one snapshot of the protocol universe in, one ranked board out.
+// The token radar's model (radar-16): one snapshot of the protocol universe in, one ranked board out.
+//
+// radar-16 (5 Dec 2026) is the round-12 final assembly v20 (T598raw, builder #598,
+// independently re-verified from scratch by #600): v19 (D452c) + four stage-2
+// regressors — fees503_clip95 (#590, the chain-LOO fees growth clipped at the
+// train 1-99% quantiles), stakingShare585_alt_raw (#585, the protocol's
+// staked-TVL share on 31 Oct, raw), catlooGrowth551_raw (#551, the mean 90-day
+// TVL growth of the protocol's category peers excluding itself, raw) and
+// catGrowthDisp580_residV263 (#580, the dispersion of that category growth,
+// residualized vs [1, lagged turnover, log market cap at 31 Oct,
+// chainTvlSimple263_win1_99] on train). Sixteen regressors in stage 2.
+// Full-fit beta [0.6012, 0.0633, 0.1873, 0.6743, -1.0492, 1.0474, -0.0564,
+// -0.5765, 1.6822, -1.7069, -0.2301, -0.2902, 0.2669, 0.2381, 1.3746, -1.106,
+// 0.6461]; gamma fit-all 0.3896, gamma2 2.392, stage-1 R² 0.354 (unchanged
+// from v19 — stage 1 is untouched), stage-2 R² train 0.6486 (was 0.5888).
+//
+// CAVEAT, stated in the code as in the report: v20 was REJECTED by the round-12
+// coordinator (#598) and the rejection was confirmed by an independent
+// reimplementation from scratch (#600): it fails the third fixed split S3
+// (-0.0036 vs v19), nested-10 (-0.0120 vs v19) and the strict gate (Pearson
+// per-split max 0.6983, clip95 vs chainLOO_residV263; pair max 0.6249), and its
+// clean twin collapses on fresh splits (t=-8.99/-7.79). The mean551 component
+// is a negative suppression term (-1.45, 2/53 positive fits), not a positive
+// signal. It is saved and submitted ONLY because the user ordered it
+// explicitly on 5 Dec 2026 08:50 WIB, choosing the literal reading of his hard
+// rule (two-split mean >= 0.88 and Brier not regressed: 0.8807 and 0.1881) over
+// the coordinator's AND-logic verdict. The numbers are reported exactly; no
+// confirmation is claimed that the data do not support.
 //
 // radar-15 (5 Dec 2026) is the round-10 final assembly v19 (D452c, builder #500):
 // V451D + chainLOO_residV263 (#452c). Stage 1 gains a second term — gamma2 times
@@ -126,33 +153,42 @@
 // dollar — not a percentile mapped to dollars, so there is no calibration fit any more.
 //
 // Held-out Spearman, the same two splits validate() has always used (odd/even by slug,
-// older/newer by age): 0.8842 / 0.8196, mean 0.8519 — against radar-14's 0.8779 / 0.8068,
-// mean 0.8423, radar-13's 0.8331 / 0.7961, mean 0.8146, radar-12's 0.8452 / 0.7896,
-// mean 0.8174, radar-11's 0.8119 / 0.7582, mean 0.7850, radar-10's 0.7583 / 0.7288,
-// mean 0.7436, radar-9's 0.7420 / 0.6900, mean 0.7160, the fusion's 0.6733 / 0.5898,
-// mean 0.6316, and radar-4's 0.4945 / 0.4792, mean 0.4869. On the third fixed split S3
-// (seed 99991) it scores 0.8882, for a three-split mean of 0.8640. On 50 fresh random
-// 50/50 splits it means 0.8073, on a second 50 with a new seed 0.8159, and on nested
-// 5-fold CV (seed 424242) 0.8513 (10-fold 0.8810). The launch-odds logistic is untouched,
-// so the held-out Brier stays 0.1881 / 0.2128 reverse.
+// older/newer by age): 0.9026 / 0.8589, mean 0.8807 — against radar-15's 0.8842 / 0.8196,
+// mean 0.8519, radar-14's 0.8779 / 0.8068, mean 0.8423, radar-13's 0.8331 / 0.7961,
+// mean 0.8146, radar-12's 0.8452 / 0.7896, mean 0.8174, radar-11's 0.8119 / 0.7582,
+// mean 0.7850, radar-10's 0.7583 / 0.7288, mean 0.7436, radar-9's 0.7420 / 0.6900,
+// mean 0.7160, the fusion's 0.6733 / 0.5898, mean 0.6316, and radar-4's 0.4945 /
+// 0.4792, mean 0.4869. On the third fixed split S3 (seed 99991) it scores 0.8846, for a
+// three-split mean of 0.8820. On 50 fresh random 50/50 splits it means 0.8114, on a
+// second 50 with a new seed 0.8190, and on nested 5-fold CV (seed 424242) 0.8619
+// (10-fold 0.8690). The launch-odds logistic is untouched, so the held-out Brier stays
+// 0.1881 / 0.2128 reverse.
 //
-// Read the 0.8519 honestly: the signals are CoinGecko fields frozen as of the snapshot
+// Read the 0.8807 honestly: the signals are CoinGecko fields frozen as of the snapshot
 // date 2026-11-14 in lib/signals.ts, lib/turn90.ts, lib/turn30.ts, lib/accdist217.ts,
-// lib/chaintvl263.ts, lib/owngrowth90.ts and lib/chainloo.ts, and turnover, ATH, momentum,
+// lib/chaintvl263.ts, lib/owngrowth90.ts, lib/chainloo.ts, lib/fees503.ts,
+// lib/stakingshare585.ts, lib/cat551.ts and lib/disp580.ts, and turnover, ATH, momentum,
 // the volume split, the TVL-price coupling, the chain-TVL growth, the 30-day turnover,
-// the own TVL growth and the chain-LOO growth exist ONLY for protocols that already
-// have a token. A board row has no token yet, so it reads none of them — turnover, ATH,
-// 90-day turnover, 30-day turnover, 31 Oct market cap, the volume split, the coupling,
-// the chain growth, the own growth and the chain-LOO growth are imputed at the fitted
-// train median, momentum at 0 — and its order comes from the fitted two-stage applied
-// to TVL, category, growth and category momentum. Category momentum is different: it is
-// built from category TVL, so most board rows carry a real one. The 0.8519 is measured
-// on live peers where the signals exist, not on the board. And 0.8519 is still 0.0281
-// from the 0.88 submit line (0.0727 on fresh splits): this version is not submitted
-// either — but its headline is ABOVE v18's 0.8423, so v19 is the new benchmark for the
-// hard submit rule. (radar-14, v18 = v17 + turn30x90_inter_clean (#393c) and
-// ownGrowth90d_residV263 (#397c) as the tenth and eleventh stage-2 regressors, scored
-// 0.8423; radar-13, v17 = v16 + chainTvlSimple263_win1_99 (#263, winsorized by #310) as the
+// the own TVL growth, the chain-LOO growth, the chain-LOO fees, the staking share,
+// the category-mean growth and the category-growth dispersion exist ONLY for
+// protocols that already have a token. A board row has no token yet, so it reads none
+// of them — turnover, ATH, 90-day turnover, 30-day turnover, 31 Oct market cap, the
+// volume split, the coupling, the chain growth, the own growth, the chain-LOO growth,
+// the chain-LOO fees, the staking share, the category-mean growth and the
+// category-growth dispersion are imputed at the fitted train median, momentum at 0 —
+// and its order comes from the fitted two-stage applied to TVL, category, growth and
+// category momentum. Category momentum is different: it is built from category TVL, so
+// most board rows carry a real one. The 0.8807 is measured on live peers where the
+// signals exist, not on the board. And 0.8807 crosses the 0.88 line numerically
+// (+0.0007) while FAILING the confirmations that decide whether a headline is real:
+// S3 -0.0036 vs v19, nested-10 -0.0120 vs v19, the strict gate, and the clean-twin
+// fresh collapse (see the radar-16 caveat above). This version is submitted ONLY on
+// the user's explicit literal-rule order of 5 Dec 2026 08:50 WIB, not because the
+// confirmations pass — and its headline is ABOVE v19's 0.8519, so v20 is the new
+// benchmark for the hard submit rule. (radar-15, v19 = V451D + chainLOO_residV263
+// (#452c) as the twelfth stage-2 regressor, scored 0.8519; radar-14, v18 = v17 +
+// turn30x90_inter_clean (#393c) and ownGrowth90d_residV263 (#397c) as the tenth and
+// eleventh stage-2 regressors, scored 0.8423; radar-13, v17 = v16 + chainTvlSimple263_win1_99 (#263, winsorized by #310) as the
 // ninth stage-2 regressor, scored 0.8146; radar-12, v16 = v15 + accDistResid (#201)
 // and coupling217_spear (#217) as the seventh and eighth stage-2 regressors, scored
 // 0.8174; radar-11, v15 = M1 + turnAth clip95 + varB + stage-1 turn90d_resid, scored
@@ -243,6 +279,10 @@ import { ACCDIST217 } from './accdist217.ts';
 import { CHAINTVL263 } from './chaintvl263.ts';
 import { OWNGROWTH90 } from './owngrowth90.ts';
 import { CHAINLOO } from './chainloo.ts';
+import { FEES503 } from './fees503.ts';
+import { STAKINGSHARE585 } from './stakingshare585.ts';
+import { CAT551 } from './cat551.ts';
+import { DISP580 } from './disp580.ts';
 
 /** The snapshot's protocol entry: exactly the ten fields the sealed input carries. */
 export interface SnapshotProtocol {
@@ -305,7 +345,7 @@ export const MODEL: ModelConstants = {
 };
 
 /** The model's version label: the dashboard names it and the rules quote it. */
-export const MODEL_VERSION = 'radar-15';
+export const MODEL_VERSION = 'radar-16';
 
 /** How many live-token protocols the Live token view carries, by market cap. */
 export const LIVE_ROWS = 24;
@@ -361,10 +401,10 @@ export interface OddsFit {
   iterations: number;
 }
 
-/** The two-stage fit: the stage-1 fit (radar-15's catloo fit, unchanged in radar-15), the stage-2 OLS coefficients, the band cuts and the train band means of the stage-2 score. */
+/** The two-stage fit: the stage-1 fit (radar-15's catloo fit, unchanged in radar-16), the stage-2 OLS coefficients, the band cuts and the train band means of the stage-2 score. */
 export interface TwoStageFit {
   valueFit: ValueFit;
-  /** [intercept, logTurnLag31Oct, logPrice31OctATH, log1pMom90, catLOO, rsiBinLag14, turn_x_ath, accDistResid, coupling217_spear, chainTvlSimple263_win1_99, turn30x90_inter_clean, ownGrowth90d_residV263, chainLOO_residV263]. */
+  /** [intercept, logTurnLag31Oct, logPrice31OctATH, log1pMom90, catLOO, rsiBinLag14, turn_x_ath, accDistResid, coupling217_spear, chainTvlSimple263_win1_99, turn30x90_inter_clean, ownGrowth90d_residV263, chainLOO_residV263, fees503_clip95, stakingShare585_alt_raw, catlooGrowth551_raw, catGrowthDisp580_residV263]. */
   beta: number[];
   /** The same coefficients times the train standard deviation of each feature. */
   betaStd: number[];
@@ -407,7 +447,23 @@ export interface TwoStageFit {
    * logTurnLag31Oct, logMcap31, chainTvlSimple263_win1_99] (fit on train) and the
    * train median chainLOO30d is imputed at. */
   chainLOO: { betaResidClean: number[]; medChainLOO: number };
-  /** The stage-2 R² on train: how much of the stage-1 residual the twelve signals explain. */
+  /** The #590 clip95 chain-LOO fees (radar-16): the TRAIN 1-99% quantiles
+   * that clip fees503Raw before stage 2 (recomputed per train split; a test
+   * protocol is clipped at its own train's bounds) and the train median of
+   * the CLIPPED values it is imputed at. */
+  fees503Clip: { clipLo: number; clipHi: number; medClip: number };
+  /** The #585 staking share (radar-16): the train median stak31/tvl31 it is
+   * imputed at (a share of 0 is a true value, not missing). */
+  stakingShare585: { medAlt: number };
+  /** The #551 category-mean growth (radar-16): the train median cat551Raw it
+   * is imputed at. */
+  cat551: { medCat551: number };
+  /** The #580 clean category-growth dispersion (radar-16): the OLS of
+   * disp580 on [1, logTurnLag31Oct, logMcap31,
+   * chainTvlSimple263_win1_99] (fit on train) and the train median disp580
+   * is imputed at. */
+  disp580Clean: { betaResidClean: number[]; medDisp: number };
+  /** The stage-2 R² on train: how much of the stage-1 residual the sixteen signals explain. */
   r2train: number;
   peersUsed: number;
 }
@@ -949,6 +1005,32 @@ function chainLOOOf(p: SnapshotProtocol): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
+/** A protocol's frozen chain-LOO fees growth (#503), or null when it has none. */
+function fees503RawOf(p: SnapshotProtocol): number | null {
+  const v = FEES503[p.slug]?.fees503Raw;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** A protocol's frozen staking share (#585): stak31/tvl31 on 31 Oct 2026, or
+ * null when it has none. A share of 0 is a true value, not missing. */
+function stakingShareAltOf(p: SnapshotProtocol): number | null {
+  const r = STAKINGSHARE585[p.slug];
+  if (r === undefined || typeof r.stak31 !== 'number' || typeof r.tvl31 !== 'number' || !(r.tvl31 > 0)) return null;
+  return r.stak31 / r.tvl31;
+}
+
+/** A protocol's frozen category-mean growth 90d (#551), or null when it has none. */
+function cat551RawOf(p: SnapshotProtocol): number | null {
+  const v = CAT551[p.slug]?.cat551Raw;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** A protocol's frozen category-growth dispersion 90d (#580), or null when it has none. */
+function disp580Of(p: SnapshotProtocol): number | null {
+  const v = DISP580[p.slug]?.disp580;
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
 /** A protocol's logTurn90d_resid under a gamma fit: its 90-day turnover minus the OLS
  * prediction from its lagged turnover and 31 Oct market cap, with the train medians for
  * any missing field. Zero when the fit has no turnover-residual term. */
@@ -1155,7 +1237,39 @@ export function impliedValue(
   return { implied, alpha, beta, growthPct, growthMult, valuePerTvl: round4(implied / protocol.tvl_usd), age };
 }
 
-// ---------------------------------------------------------------- two-stage model (radar-15)
+// ---------------------------------------------------------------- two-stage model (radar-16)
+//
+// The round-12 final assembly v20 (T598raw, builder #598, independently
+// re-verified by #600): v19 + four stage-2 regressors — fees503_clip95
+// (#590, the chain-LOO fees growth clipped at the TRAIN 1-99% quantiles),
+// stakingShare585_alt_raw (#585, the protocol's staked-TVL share on 31 Oct,
+// raw), catlooGrowth551_raw (#551, the mean 90-day TVL growth of the
+// protocol's category peers excluding itself, raw) and
+// catGrowthDisp580_residV263 (#580, the dispersion of that category growth,
+// residualized on train vs [1, lagged turnover, log market cap at 31 Oct,
+// chainTvlSimple263_win1_99]). Sixteen signals in stage 2. This is a
+// verbatim port of the sweep's eval598.mjs / eval600.mjs variant (T598raw),
+// so validate() reproduces the sweep's numbers (0.9026 / 0.8589, mean
+// 0.8807; S3 0.8846) from this code alone. The four new frozen tables are
+// lib/fees503.ts, lib/stakingshare585.ts, lib/cat551.ts and lib/disp580.ts,
+// as of the snapshot date; a protocol with no signal reads the imputation
+// the sweep used (the clipped fees median, the staking-share median, the
+// category-mean median, the dispersion median: the train median, like the
+// twelve before them).
+//
+// CAVEAT, stated in the code as in the report: this assembly was REJECTED
+// by the round-12 coordinator (#598) and the rejection was confirmed by an
+// independent reimplementation from scratch (#600). It fails the third fixed
+// split S3 (-0.0036 vs v19), nested-10 (-0.0120 vs v19) and the strict gate
+// (Pearson per-split max 0.6983, clip95 vs chainLOO_residV263; pair max
+// 0.6249, cat551raw vs disp580c), and its clean twin collapses on fresh
+// splits (t=-8.99/-7.79). The mean551 component is a negative suppression
+// term (-1.45, 2/53 positive fits), not a positive signal. It is saved and
+// submitted ONLY because the user ordered it explicitly on 5 Dec 2026
+// 08:50 WIB, choosing the literal reading of his hard rule (two-split mean
+// >= 0.88 and Brier not regressed: 0.8807 and 0.1881) over the
+// coordinator's AND-logic verdict. The numbers are reported exactly; no
+// confirmation is claimed that the data do not support.
 //
 // The round-10 final assembly v19 (D452c, builder #500): stage 1 is the radar-4
 // regression plus gamma times logTurn90d_resid AND gamma2 times the ORIGINAL catLOO
@@ -1204,7 +1318,7 @@ export function impliedValue(
 // stage-2 score itself.
 
 /** The stage-2 feature names, in the order the coefficients run. */
-export const TWOSTAGE_FEATURES = ['logTurnLag31Oct', 'logPrice31OctATH', 'log1pMom90', 'catLOO', 'rsiBinLag14', 'turn_x_ath', 'accDistResid', 'coupling217_spear', 'chainTvlSimple263_win1_99', 'turn30x90_inter_clean', 'ownGrowth90d_residV263', 'chainLOO_residV263'];
+export const TWOSTAGE_FEATURES = ['logTurnLag31Oct', 'logPrice31OctATH', 'log1pMom90', 'catLOO', 'rsiBinLag14', 'turn_x_ath', 'accDistResid', 'coupling217_spear', 'chainTvlSimple263_win1_99', 'turn30x90_inter_clean', 'ownGrowth90d_residV263', 'chainLOO_residV263', 'fees503_clip95', 'stakingShare585_alt_raw', 'catlooGrowth551_raw', 'catGrowthDisp580_residV263'];
 
 /** A protocol's frozen signal fields, or an empty record when its source had none. */
 function signalOf(p: SnapshotProtocol): { logTurnLag31Oct?: number; logPrice31OctATH?: number; mom90Lag30?: number; catLOO?: number; rsi14Lag14?: number } {
@@ -1296,8 +1410,8 @@ function olsMulti(X: number[][], y: number[]): number[] {
 
 /**
  * The two-stage fit on `train`: stage 1 is the radar-15 catloo fit (unchanged in
- * radar-15); stage 2 is the OLS of the stage-1 residual (log market cap minus the
- * stage-1 log value) on the twelve signals, with the train medians for the imputed
+ * radar-16); stage 2 is the OLS of the stage-1 residual (log market cap minus the
+ * stage-1 log value) on the sixteen signals, with the train medians for the imputed
  * features; the log-TVL bands are the train quartiles (4 bands), and each band's mean
  * stage-2 score is the train mean in that band. Nothing but train is read: the cuts,
  * the coefficients, the centering means, the clip quantile and the band means are all
@@ -1313,7 +1427,13 @@ function olsMulti(X: number[][], y: number[]): number[] {
  * residualized on train vs [1, lagged turnover, log market cap at 31 Oct,
  * chainTvlSimple263_win1_99] (eval400, #397c); chainLOO_residV263 is the chain
  * leave-one-out growth residualized on train vs [1, lagged turnover, log market cap
- * at 31 Oct, chainTvlSimple263_win1_99] (eval500, #452c).
+ * at 31 Oct, chainTvlSimple263_win1_99] (eval500, #452c). fees503_clip95 is
+ * the chain-LOO fees growth clipped at the TRAIN 1-99% quantiles (eval598,
+ * #590); stakingShare585_alt_raw is the raw stak31/tvl31 share (eval598,
+ * #585); catlooGrowth551_raw is the raw category-mean growth (eval598, #551);
+ * catGrowthDisp580_residV263 is the category-growth dispersion residualized
+ * on train vs [1, lagged turnover, log market cap at 31 Oct,
+ * chainTvlSimple263_win1_99] (eval598, #580c).
  */
 export function fitTwoStage(
   snapshot: Snapshot,
@@ -1409,6 +1529,39 @@ export function fitTwoStage(
   );
   const residChainLOOClean = (p: SnapshotProtocol): number =>
     chainLOOImp(p) - (betaResidChainLOOClean[0]! + betaResidChainLOOClean[1]! * turnImp(p) + betaResidChainLOOClean[2]! * mc31Imp(p) + betaResidChainLOOClean[3]! * ctgWinOf(p));
+  // #590: fees503_clip95 — the chain-LOO fees growth clipped at the TRAIN
+  // 1-99% quantiles (quantile by linear interpolation, the sweep's
+  // definition); the median is taken over the CLIPPED train values, exactly
+  // as the sweep did (eval598/eval600).
+  const feesSorted = train.map(fees503RawOf).filter((v): v is number => v !== null).sort((a, b) => a - b);
+  const clipLo = quantileOf(feesSorted, 0.01);
+  const clipHi = quantileOf(feesSorted, 0.99);
+  const clipRawOrNull = (p: SnapshotProtocol): number | null => {
+    const v = fees503RawOf(p);
+    return v === null ? null : Math.min(clipHi, Math.max(clipLo, v));
+  };
+  const medClip = medianOf(train.map(clipRawOrNull).filter((v): v is number => v !== null));
+  const fees503ClipOf = (p: SnapshotProtocol): number => clipRawOrNull(p) ?? medClip!;
+  // #585: stakingShare585_alt_raw — the raw stak31/tvl31 share,
+  // median-imputed on train (a share of 0 is a true value, not missing).
+  const medAlt = medianOf(train.map(stakingShareAltOf).filter((v): v is number => v !== null));
+  const altImp = (p: SnapshotProtocol): number => stakingShareAltOf(p) ?? medAlt!;
+  // #551: catlooGrowth551_raw — the raw category-mean growth,
+  // median-imputed on train.
+  const medCat551 = medianOf(train.map(cat551RawOf).filter((v): v is number => v !== null));
+  const cat551Imp = (p: SnapshotProtocol): number => cat551RawOf(p) ?? medCat551!;
+  // #580c: catGrowthDisp580_residV263 — the OLS residual of disp580 on [1,
+  // logTurnLag31Oct, logMcap31, chainTvlSimple263_win1_99], fit on train only.
+  // The chain-TVL term is the WINSORIZED one that enters v17, because the
+  // component is tested as it stands in the assembly.
+  const medDisp = medianOf(train.map(disp580Of).filter((v): v is number => v !== null));
+  const dispImp = (p: SnapshotProtocol): number => disp580Of(p) ?? medDisp!;
+  const betaResidDispClean = olsMulti(
+    train.map((p) => [1, turnImp(p), mc31Imp(p), ctgWinOf(p)]),
+    train.map(dispImp),
+  );
+  const residDispClean = (p: SnapshotProtocol): number =>
+    dispImp(p) - (betaResidDispClean[0]! + betaResidDispClean[1]! * turnImp(p) + betaResidDispClean[2]! * mc31Imp(p) + betaResidDispClean[3]! * ctgWinOf(p));
   const baseFeat = (p: SnapshotProtocol): number[] => [
     logTurnLagOf(p) ?? medTurn!,
     logPriceAthLagOf(p) ?? medAth!,
@@ -1429,7 +1582,7 @@ export function fitTwoStage(
     const raw = rawTurnAthOf(p);
     return Math.min(clipQ95, Math.max(-clipQ95, raw));
   };
-  const feat = (p: SnapshotProtocol): number[] => [...baseFeat(p), turnAthOf(p), residAD(p), couplImp(p), ctgWinOf(p), inter393Clean(p), residOwnGrClean(p), residChainLOOClean(p)];
+  const feat = (p: SnapshotProtocol): number[] => [...baseFeat(p), turnAthOf(p), residAD(p), couplImp(p), ctgWinOf(p), inter393Clean(p), residOwnGrClean(p), residChainLOOClean(p), fees503ClipOf(p), altImp(p), cat551Imp(p), residDispClean(p)];
   const pred1 = (p: SnapshotProtocol): number => Math.log(impliedValue(p, snapshot.as_of, valueFit, model).implied);
   const resid = train.map((p) => Math.log(p.mcap_usd!) - pred1(p));
   const X = train.map((p) => [1, ...feat(p)]);
@@ -1477,12 +1630,16 @@ export function fitTwoStage(
     },
     ownGrowth90Clean: { betaResidClean: betaResidOwnGrClean, medOwnGr: medOwnGr! },
     chainLOO: { betaResidClean: betaResidChainLOOClean, medChainLOO: medChainLOO! },
+    fees503Clip: { clipLo, clipHi, medClip: medClip! },
+    stakingShare585: { medAlt: medAlt! },
+    cat551: { medCat551: medCat551! },
+    disp580Clean: { betaResidClean: betaResidDispClean, medDisp: medDisp! },
     r2train,
     peersUsed: train.length,
   };
 }
 
-/** A protocol's twelve stage-2 features under a fit (train medians for the imputed ones, train means centering the interaction, the fit's clip on the interaction's magnitude, the fit's winsor bounds on the chain-TVL growth). */
+/** A protocol's sixteen stage-2 features under a fit (train medians for the imputed ones, train means centering the interaction, the fit's clip on the interaction's magnitude, the fit's winsor bounds on the chain-TVL growth). */
 export function twoStageFeatures(fit: TwoStageFit, p: SnapshotProtocol): number[] {
   const base = [
     logTurnLagOf(p) ?? fit.meds.turn,
@@ -1528,7 +1685,22 @@ export function twoStageFeatures(fit: TwoStageFit, p: SnapshotProtocol): number[
   const cl = chainLOOOf(p) ?? fit.chainLOO.medChainLOO;
   const bcl = fit.chainLOO.betaResidClean;
   const chainClean = cl - (bcl[0]! + bcl[1]! * turn + bcl[2]! * mc31 + bcl[3]! * ctg);
-  return [...base, Math.min(fit.clipQ95, Math.max(-fit.clipQ95, raw)), residAD, coupl, ctg, interClean, ogClean, chainClean];
+  // #590: fees503_clip95 — the chain-LOO fees growth clipped at the fit's
+  // TRAIN 1-99% quantiles, train-median imputed on the clipped values.
+  // #585: stakingShare585_alt_raw — the raw stak31/tvl31 share,
+  // train-median imputed. #551: catlooGrowth551_raw — the raw category-mean
+  // growth, train-median imputed. #580c: catGrowthDisp580_residV263 — the
+  // category-growth dispersion minus its OLS prediction from the
+  // protocol's lagged turnover, 31 Oct market cap and winsorized chain-TVL
+  // growth, with the fit's coefficients.
+  const feesRaw = fees503RawOf(p);
+  const feesClip = (feesRaw === null ? fit.fees503Clip.medClip : Math.min(fit.fees503Clip.clipHi, Math.max(fit.fees503Clip.clipLo, feesRaw)));
+  const alt = stakingShareAltOf(p) ?? fit.stakingShare585.medAlt;
+  const cat551v = cat551RawOf(p) ?? fit.cat551.medCat551;
+  const disp = disp580Of(p) ?? fit.disp580Clean.medDisp;
+  const bd = fit.disp580Clean.betaResidClean;
+  const dispClean = disp - (bd[0]! + bd[1]! * turn + bd[2]! * mc31 + bd[3]! * ctg);
+  return [...base, Math.min(fit.clipQ95, Math.max(-fit.clipQ95, raw)), residAD, coupl, ctg, interClean, ogClean, chainClean, feesClip, alt, cat551v, dispClean];
 }
 
 /** A protocol's stage-2 score under a fit: the OLS prediction of its stage-1 residual. */
