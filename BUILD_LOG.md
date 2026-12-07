@@ -1099,3 +1099,17 @@
   functional checks (v21) 18/18 PASS; determinism byte-identical.
 - Rubrik proxy: 86.75/100 (A: 82, v20: 78). Pairwise gate vs A: clean win
   2-0, margin 3+3. Iteration-2 ranking: 2C 86.75 > 2A 84.5 > 2B 84.25.
+
+## radar-19 (v21 candidate) — auto-improve iteration 3, Cand 3C = 3A+3B (7 Des 2026 ~21:xx WIB)
+- Iteration-2 champion 2C (86.75) + 3A (verdict cost-summary line at the top
+  of the detail drawer) + 3B (peer-band medians clause in the board strip).
+- Detail shot now shows: model strip + verdict line (FARM, $0.73 gas, $150
+  capital, 30 days until 2026-12-14, 1.75h, expected $894.60, $510.78/hr)
+  + all 7 farm steps with cost/time. Board shot: formula + coefficients +
+  validation + peer-band medians.
+- Board + data.js byte-identical to v20 (model untouched). Gate 7/7 PASS;
+  functional checks (v21) 18/18 PASS; determinism byte-identical.
+- Rubrik proxy: 87/100 (2C: 86.75; gains now within noise — diminishing
+  returns). Pairwise gate vs 2C: clean win 2-0, margin 2+2. Iteration-3
+  ranking: 3C 87 > 3A 86.75 > 3B 86.5. Dossier text still cut at the tail
+  (init + index.html missing) — the remaining known weakness, D1.

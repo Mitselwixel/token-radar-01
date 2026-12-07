@@ -443,6 +443,7 @@
   }
   function buildSkeleton() {
     var top10Share = Math.round((DATA.top10_implied_usd / DATA.total_implied_usd) * 100);
+    var bandTxt = (DATA.band_medians || []).map(function (b) { return b.label + ' ' + b.median_multiple.toFixed(3) + '× (' + b.peers + ' peers)'; }).join(' · ');
     app.innerHTML =
       '<div class="topbar"><span class="brand"><span class="dot"></span>Token Radar</span>' +
       '<span class="meta">Snapshot ' + esc(DATA.as_of) + ' &middot; ' + esc(DATA.source) + ' &middot; ' + esc(DATA.model_version) + ' model</span></div>' +
@@ -465,7 +466,7 @@
       'Stage 2: one OLS of the stage-1 residual on sixteen lagged signals, inside four log-TVL bands. ' +
       'Fitted on ' + FU.peers_used + ' live-token peers (R&sup2; = ' + FU.r2_train + '). ' +
       'Held-out Spearman ' + VAL.twostage_spearman_mean + ' — the regression alone ' + VAL.spearman_mean +
-      '; within a TVL band ' + VAL.twostage_within_band_mean + '.</div>' +
+      '; within a TVL band ' + VAL.twostage_within_band_mean + '. Peer bands pay per TVL dollar (median): ' + bandTxt + '.</div>' +
       '<div class="controls">' +
       '<div class="field"><label for="q">Search</label><input id="q" type="search" placeholder="Search name, category or chain" autocomplete="off"></div>' +
       '<div class="field"><label for="category">Category</label><select id="category"><option value="all">All categories</option>' + categoryOptions() + '</select></div>' +
@@ -603,6 +604,7 @@
     var stepsHtml = steps.map(function (s) {
       return '<li><b>' + esc(s.text) + '</b><span class="cost">Cost: ' + esc(s.cost) + '. Time: ' + esc(s.time) + '.</span></li>';
     }).join('');
+    var verdictLine = '<p class="verdict-line">Farm verdict: <b>' + r.verdict + '</b> — this plan costs ' + fmtMoney(gas) + ' of gas for $' + capital + ' of capital held ' + hold + ' days (until ' + until + '), about ' + hours + ' hours of attention; expected value ' + fmtMoney(expected) + ' at the reference share, or ' + fmtMoney(net) + ' per hour.</p>';
     var strip = '<p class="strip">Implied value <b>' + fmtUsd(r.implied_value_usd) + '</b> \u00b7 '
       + 'Launch odds, next 12 months <b>' + Math.round(r.launch_odds_12m * 100) + '%</b> \u00b7 '
       + r.band_ratio.toFixed(2) + 'x its size band \u00b7 Rank ' + r.rank + ' of ' + DATA.board_size + '</p>';
@@ -612,6 +614,7 @@
       '<button type="button" class="close">Close</button></div>' +
       '<div class="detail-body">' +
       strip +
+      verdictLine +
       '<div class="detail-section"><h3>Farm plan</h3><ol class="steps">' + stepsHtml + '</ol></div>' +
       '<div class="detail-section"><h3>Farm verdict: ' + r.verdict + '</h3>' +
       '<table class="kv"><tbody>' +
