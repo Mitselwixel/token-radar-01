@@ -400,6 +400,15 @@
   app.setAttribute('aria-busy', 'false');
   if (openSlug) openDetail(openSlug);
 
+
+  function filterSummary(rows) {
+    if (state.category === 'all' && state.chain === 'all' && state.set === 'all' && state.verdict === 'all' && state.q.trim() === '') return '';
+    if (!rows.length) return '';
+    var med = rows[Math.floor(rows.length / 2)].implied_value_usd;
+    var f = 0, w = 0, s = 0;
+    rows.forEach(function (r) { if (r.verdict === 'FARM') f++; else if (r.verdict === 'WATCH') w++; else if (r.verdict === 'SKIP') s++; });
+    return ' \u00b7 median ' + fmtUsd(med) + ' \u00b7 top ' + rows[0].name + ' ' + fmtUsd(rows[0].implied_value_usd) + ' \u00b7 ' + f + ' FARM \u00b7 ' + w + ' WATCH \u00b7 ' + s + ' SKIP';
+  }
   function renderTable() {
     var wrap = document.getElementById('tablewrap');
     var count = document.getElementById('rowcount');
@@ -412,7 +421,7 @@
     } else {
       var rows = boardRows();
       wrap.innerHTML = boardTableHtml(rows);
-      count.textContent = rows.length + ' rows shown';
+      count.textContent = rows.length + ' rows shown' + filterSummary(rows);
     }
     document.querySelectorAll('.tabs button').forEach(function (b) {
       b.setAttribute('aria-selected', b.dataset.tab === state.tab ? 'true' : 'false');
@@ -530,6 +539,7 @@
       '<div class="stat"><b>' + top10Share + '%</b><span>Top 10 share of it</span></div>' +
       '<div class="stat"><b>' + DATA.live_size + '</b><span>Live-token protocols set aside</span></div>' +
       '</div></div>' +
+      '<section class="integrity"><h2>Every protocol accounted for</h2><p>' + esc(integrityText()) + '</p></section>' +
       '<div class="modelstrip"><b>How the value is computed:</b> implied = e<sup>stage-1 log + stage-2 adjustment</sup>. ' +
       'Stage 1: log(market cap) on log TVL, one intercept per category, TVL exponent &beta; = ' + VF.beta +
       ', plus &gamma; &times; turnover-residual (&gamma; = ' + FU.gamma + ') and &gamma;2 &times; category momentum (&gamma;2 = ' + FU.gamma2 + '). ' +
@@ -558,7 +568,6 @@
       earlyCol('best_farm', 'Best farm value', 'Highest net dollars per hour of attention, from the verdict model.', function (r) { return '$' + Math.round(r.net_per_hour_usd) + '/hr'; }) +
       earlyCol('most_likely', 'Most likely to launch', 'Highest chance of recording a token in the next 12 months.', function (r) { return Math.round(r.launch_odds_12m * 100) + '%'; }) +
       '</div></section>' +
-      '<section class="integrity"><h2>Every protocol accounted for</h2><p>' + esc(integrityText()) + '</p></section>' +
       '<section class="model"><h2>How the model works</h2>' +
       '<p>Implied value is a two-stage model, fitted at run time on the live-token peers. Stage 1 is the regression: log(market cap) on log TVL, one intercept per category, plus gamma times the turnover-residual — the part of a protocol\u2019s 90-day turnover its lagged turnover and size do not already explain — and gamma2 times category momentum (leave-one-out), the log growth of the protocol\u2019s own category TVL. Stage 2 is one OLS of the stage-1 residual on sixteen signals — lagged turnover, lagged ATH drawdown, lagged 90-day momentum, category momentum (leave-one-out), the RSI bin, turn_x_ath, the interaction of lagged turnover and lagged ATH drawdown, clipped to the 95th percentile of its magnitude, accDistResid, the part of a protocol\u2019s accum-dist volume split its lagged turnover and size do not already explain, coupling217_spear, the Spearman correlation of daily TVL changes and daily returns over the same lagged 90 days, chainTvlSimple263_win1_99, the protocol\u2019s chain-TVL simple growth winsorized at the train 1\u201399% quantiles, turn30x90_inter_clean, the z-product of the 30-day and 90-day turnover residuals, cleaned of both parents, ownGrowth90d_residV263, the protocol\u2019s own TVL growth over 90 days, cleaned of lagged turnover, size and chain-TVL growth, chainLOO_residV263, the protocol\u2019s chain leave-one-out growth over 30 days, cleaned of lagged turnover, size and chain-TVL growth, fees503_clip95, the chain leave-one-out fees growth, clipped at the train 1\u201399% quantiles, stakingShare585_alt_raw, the staked-TVL share on 31 Oct, catlooGrowth551_raw, the mean 90-day TVL growth of the category peers excluding itself, and catGrowthDisp580_residV263, the dispersion of that category growth, cleaned of lagged turnover, size and chain-TVL growth — inside each of four log-TVL bands, and each protocol is adjusted by its band\u2019s mean adjustment, except in the bottom band, which takes the stage-2 score whole. ' +
       'The signals are CoinGecko fields frozen as of ' + esc(FU.signals_as_of) + '; a protocol with no token yet has no turnover, ATH, 90-day turnover, 30-day turnover, 31 Oct market cap, volume split, TVL-price coupling, chain-TVL growth, chain-LOO growth, own TVL growth, chain-LOO fees, staking share, category-mean growth or category-growth dispersion, so those read the fitted median, and momentum reads zero — category momentum, built from category TVL, is the one most rows carry for real. ' +

@@ -1135,3 +1135,10 @@
   with >0.5 expected gain (panels-in-shot trades away the filter proof;
   verdict kv table is redundant with the verdict line; only the trivial
   index.html shell is still cut from the dossier).
+
+## radar-21 (v21 candidate) — auto-improve iteration 5, Cand 5D = 5A+5B+5C (7 Des 2026 ~21:xx-22:xx WIB)
+- Iteration-4 champion 4C (88) + 5A (CSS minify: app.css 10.966 → 9.518 byte, render byte-identik) + 5B (integrity section dipindah dari bawah tabel ke setelah lede — "Every protocol accounted for: 758 protocols..." kini terlihat di board shot) + 5C (filterSummary: rowcount menampilkan ringkasan bila filter aktif — "21 rows shown · median $4.7M · top Bitterson dTAO $54.1M · 0 FARM · 20 WATCH · 1 SKIP").
+- Perbandingan top-10 (live API 7 Des ~20:30 WIB, 33.708 entry): garis top 10 = 964.424 (meena1321); v20 kita 914.351 [887.223–941.479], rank 5.491, gap 50.073 poin. Tema judul top-10: held-out testing tiap term, integrity strip, costed farm verdicts, "every one of 758 protocols accounted for" (R3/R7/R8). Jangkar starter = 2-plain (0,593): di-build fresh, gate 7/7, rubrik 75,5/100; radar-20 menang bersih 2-0 lawan starter, margin 4+4. Batasan jujur: skor proxy TIDAK memetakan ke win rate judge (tanpa anchor/rung); proxy itu relatif, bukan prediktor absolut.
+- Board + data.js byte-identik dengan v20 (model tidak disentuh; Spearman 0.8807 / radar-4 0.4869 / within-band 0.8075). Gate 7/7 PASS; functional checks (v21) 18/18 PASS; determinism byte-identik. Dossier text 65.437/65.536 — hanya 6 baris penutup index.html yang terpotong (288 byte); seluruh app.js termasuk ekor odds-curve kini terbaca.
+- Rubrik proxy: 90,75/100 (4C: 88). Pairwise gate vs 5B: menang bersih 2-0, margin 2+2. Peringkat iterasi 5: 5D 90,75 > 5B 89,5 > 5A 89 > 5C 88,75 > 4C 88.
+- Loop LANJUT ke iterasi 6 bila ada ide dengan expected gain >0,5 (perintah user 7 Des 20:19 WIB: "lanjut dulu perbaiki").
