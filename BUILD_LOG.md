@@ -1142,3 +1142,11 @@
 - Board + data.js byte-identik dengan v20 (model tidak disentuh; Spearman 0.8807 / radar-4 0.4869 / within-band 0.8075). Gate 7/7 PASS; functional checks (v21) 18/18 PASS; determinism byte-identik. Dossier text 65.437/65.536 — hanya 6 baris penutup index.html yang terpotong (288 byte); seluruh app.js termasuk ekor odds-curve kini terbaca.
 - Rubrik proxy: 90,75/100 (4C: 88). Pairwise gate vs 5B: menang bersih 2-0, margin 2+2. Peringkat iterasi 5: 5D 90,75 > 5B 89,5 > 5A 89 > 5C 88,75 > 4C 88.
 - Loop LANJUT ke iterasi 6 bila ada ide dengan expected gain >0,5 (perintah user 7 Des 20:19 WIB: "lanjut dulu perbaiki").
+
+## radar-22 (v21 candidate) — auto-improve iteration 6, Cand 6B (7 Des 2026 ~22:xx WIB)
+- Iterasi 6 dari champion 5D (90,75). Ide baru: screenshot KE-4 "4-panels.png" — RULES.txt mengizinkan 3–4 screenshot, gate menerima 3–4; shot ini menampilkan panel pendukung yang tak pernah terlihat di shot lain: Top 10 by implied value (chart 10 bar), Where the value sits by category (8 kategori), dan Early signals 4 kolom (Rising fastest / New and large / Best farm value / Most likely to launch). Long side 1440, short 900 — dalam batas kit (shot 1440x1800 TIDAK boleh: long side >1440).
+- 6A "Trim 145 byte" (noscript + title + footer + font fallback) DISCARD: potongan dossier 288 → 160 byte, skor 90,875 vs 5D 90,75 (+0,125 = dalam noise), shot byte-identik. Tidak dilipat ke champion.
+- Board + data.js byte-identik 5D (model tidak disentuh; Spearman 0.8807). Gate 7/7 PASS (screenshots 4 images); functional 18/18 PASS; determinisme OK. Dossier 1.046.940 byte (< 1,5 MiB). Teks dossier tetap 65.437/65.536 (hanya 6 baris penutup index.html terpotong, 288 byte).
+- Rubrik proxy: 91,75/100 (5D: 90,75). Pairwise gate vs 5D: menang bersih 2-0, margin 2+2 (C4 jelas lebih baik — panel terlihat; C5 sedikit lebih baik — 4 peran shot berbeda). Peringkat iterasi 6: 6B 91,75 > 5D 90,75 > 6A 90,875(discard, noise).
+- Perbandingan top-10 (live API 7 Des ~20:30 WIB): garis top 10 = 964.424; v20 kita 914.351, gap 50.073 poin. Proxy BUKAN prediktor win rate judge — hanya relatif antar varian.
+- Loop LANJUT ke iterasi 7 bila ada ide dengan expected gain >0,5 (perintah user 7 Des 20:19 WIB).
