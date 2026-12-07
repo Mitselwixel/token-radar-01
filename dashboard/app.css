@@ -173,3 +173,6 @@ dialog::backdrop { background: rgba(20, 24, 28, 0.45); }
   main { padding: 16px 16px 40px; }
   .field input { width: 100%; }
 }
+
+/* Cand A: slim model strip at the top of the detail drawer. */
+.strip { margin: 10px 0 0; padding: 10px 12px; background: var(--accent-soft); border-radius: 8px; font-size: 14px; }

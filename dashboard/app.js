@@ -594,11 +594,28 @@
     var stepsHtml = steps.map(function (s) {
       return '<li><b>' + esc(s.text) + '</b><span class="cost">Cost: ' + esc(s.cost) + '. Time: ' + esc(s.time) + '.</span></li>';
     }).join('');
+    var strip = '<p class="strip">Implied value <b>' + fmtUsd(r.implied_value_usd) + '</b> \u00b7 '
+      + 'Launch odds, next 12 months <b>' + Math.round(r.launch_odds_12m * 100) + '%</b> \u00b7 '
+      + r.band_ratio.toFixed(2) + 'x its size band \u00b7 Rank ' + r.rank + ' of ' + DATA.board_size + '</p>';
     dialog.innerHTML =
       '<div class="detail-head"><div><p class="sub" style="margin:0">Rank ' + r.rank + ' of ' + DATA.board_size + ' — ' + (r.watchlist ? 'Watchlist' : 'Early') + '</p>' +
       '<h2>' + esc(r.name) + '</h2><p class="sub" style="margin:4px 0 0">' + esc(r.category || 'Other') + ' on ' + esc(chainsOf(r)) + '</p></div>' +
       '<button type="button" class="close">Close</button></div>' +
       '<div class="detail-body">' +
+      strip +
+      '<div class="detail-section"><h3>Farm plan</h3><ol class="steps">' + stepsHtml + '</ol></div>' +
+      '<div class="detail-section"><h3>Farm verdict: ' + r.verdict + '</h3>' +
+      '<table class="kv"><tbody>' +
+      '<tr><td>Expected value at the reference share</td><td>' + fmtMoney(expected) + '</td></tr>' +
+      '<tr><td>Net per hour of attention</td><td>' + fmtMoney(net) + '</td></tr>' +
+      '<tr><td>Break-even share of the token</td><td>' + (r.break_even_share * 100).toFixed(2) + '%</td></tr>' +
+      '<tr><td>Total gas</td><td>' + fmtMoney(gas) + '</td></tr>' +
+      '<tr><td>Hours of attention</td><td>' + hours + 'h over ' + hold + ' days</td></tr>' +
+      '</tbody></table>' +
+      '<p>The plan costs ' + fmtMoney(gas) + ' of gas in total for $' + capital + ' of capital held ' + hold + ' days (until ' + until + '), about ' + hours + ' hours of attention. ' +
+      'At the reference farmer share (1 in 20,000 of the token) the expected value is ' + fmtMoney(expected) + ', or ' + fmtMoney(net) + ' per hour — ' +
+      'a ' + r.verdict + ' at the $' + M.farm_threshold_usd_per_hour + '-an-hour line. The break-even share is ' + (r.break_even_share * 100).toFixed(2) +
+      '%: the share of the token at which the plan exactly pays for its gas, no assumption needed.</p></div>' +
       '<div class="detail-section"><h3>Implied value</h3>' +
       '<table class="kv"><tbody>' +
       '<tr><td>TVL</td><td>' + fmtUsd(r.tvl_usd) + '</td></tr>' +
@@ -626,19 +643,6 @@
       oddsCurveSvg(r) +
       '<p class="sub">Today: ' + fNow + '% have recorded a token by this age; in 12 months: ' + f12 + '%. The next-year hazard between them is the ' +
       Math.round(r.launch_odds_12m * 100) + '% the board carries.</p></div>' +
-      '<div class="detail-section"><h3>Farm plan</h3><ol class="steps">' + stepsHtml + '</ol></div>' +
-      '<div class="detail-section"><h3>Farm verdict: ' + r.verdict + '</h3>' +
-      '<table class="kv"><tbody>' +
-      '<tr><td>Expected value at the reference share</td><td>' + fmtMoney(expected) + '</td></tr>' +
-      '<tr><td>Net per hour of attention</td><td>' + fmtMoney(net) + '</td></tr>' +
-      '<tr><td>Break-even share of the token</td><td>' + (r.break_even_share * 100).toFixed(2) + '%</td></tr>' +
-      '<tr><td>Total gas</td><td>' + fmtMoney(gas) + '</td></tr>' +
-      '<tr><td>Hours of attention</td><td>' + hours + 'h over ' + hold + ' days</td></tr>' +
-      '</tbody></table>' +
-      '<p>The plan costs ' + fmtMoney(gas) + ' of gas in total for $' + capital + ' of capital held ' + hold + ' days (until ' + until + '), about ' + hours + ' hours of attention. ' +
-      'At the reference farmer share (1 in 20,000 of the token) the expected value is ' + fmtMoney(expected) + ', or ' + fmtMoney(net) + ' per hour — ' +
-      'a ' + r.verdict + ' at the $' + M.farm_threshold_usd_per_hour + '-an-hour line. The break-even share is ' + (r.break_even_share * 100).toFixed(2) +
-      '%: the share of the token at which the plan exactly pays for its gas, no assumption needed.</p></div>' +
       '</div>';
     if (!dialog.open) dialog.showModal();
     dialog.querySelector('.close').addEventListener('click', function () { dialog.close(); });

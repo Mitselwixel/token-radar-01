@@ -1073,3 +1073,16 @@
   2 Des 2026 (entry ID 01a233ff, claim AF-4BPP3-TK1C5-0BQ8Y-T6A6F);
   judge score 895,266, rank 7,496 / 24,257 — below v6's 897,299,
   which is what motivated radar-4.
+
+## radar-17 (v21 candidate) — auto-improve iteration 1, Cand A "Farm plan ke depan" (7 Des 2026 ~20:xx WIB)
+- Judge-facing dossier track (auto-improve pairwise loop; Spearman chain untouched).
+- Detail drawer reordered: slim model strip (implied value, odds, band) on top,
+  then Farm plan (7 steps with cost + time) and Farm verdict, then the full
+  model math + odds curve below. CSS .strip added.
+- Board + data.js byte-identical to v20 (model untouched; Spearman 0.8807 /
+  radar-4 0.4869 / within-band 0.8075). Shots 1-board + 3-filtered unchanged;
+  2-detail retaken (farm plan now visible with costs, times, hold-until).
+- Gate 7/7 PASS; functional checks (v21) 18/18 PASS; determinism byte-identical.
+- Rubrik proxy: 82/100 (v20: 78). Pairwise gate vs v20: clean win 2-0, margin 3+3.
+- Cand B (dossier trim, 80.5) and Cand C (model strip, 80.25) also beat v20;
+  A kept as iteration-1 champion. Next: iteration 2 (A+B, A+C).
