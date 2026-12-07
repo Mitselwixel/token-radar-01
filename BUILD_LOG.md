@@ -1113,3 +1113,25 @@
   returns). Pairwise gate vs 2C: clean win 2-0, margin 2+2. Iteration-3
   ranking: 3C 87 > 3A 86.75 > 3B 86.5. Dossier text still cut at the tail
   (init + index.html missing) — the remaining known weakness, D1.
+
+## radar-20 (v21 candidate) — auto-improve iteration 4, Cand 4C = 4A+4B (7 Des 2026 ~21:xx WIB)
+- Iteration-3 champion 3C (87) + 4A (wiring + init code moved to the top of
+  app.js so the dossier's 65,536-byte cut no longer hides the sort/filter/
+  detail wiring and init calls — only the trivial index.html shell is cut
+  now) + 4B (detail-drawer spacing tightened: all 7 farm steps with cost
+  lines now fully visible in the detail shot).
+- 4A BUG LESSON: the first move carried the IIFE's closing `})();` along
+  with the init block, so renderTable/buildSkeleton/openDetail fell OUTSIDE
+  the IIFE scope ("DATA is not defined", page never rendered, aria-busy
+  stayed true). Fixed by moving the `})();` back to the end of the file;
+  functional checks then ALL PASS. When moving code that ends a scope,
+  move the closer with the scope, not with the moved block.
+- Board + data.js byte-identical to v20 (model untouched). Gate 7/7 PASS;
+  functional checks (v21) 18/18 PASS; determinism byte-identical.
+- Rubrik proxy: 88/100 (3C: 87). Pairwise gate vs 3C: clean win 2-0,
+  margin 2+2. Iteration-4 ranking: 4C 88 > 4A 87.75 > 4B 87.25.
+- Loop STOPPED after iteration 4 (convergence): gains per iteration
+  +4.75 (it1), +4.75 (it2), +0.25 (it3), +1.0 (it4); no remaining idea
+  with >0.5 expected gain (panels-in-shot trades away the filter proof;
+  verdict kv table is redundant with the verdict line; only the trivial
+  index.html shell is still cut from the dossier).

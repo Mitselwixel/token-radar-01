@@ -148,8 +148,8 @@ dialog::backdrop { background: rgba(20, 24, 28, 0.45); }
 .detail-head { display: flex; justify-content: space-between; gap: 16px; align-items: start; padding: 18px 22px 0; }
 .detail-head h2 { font-size: 22px; margin: 2px 0 0; }
 .detail-head .close { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--accent); background: #fff; color: var(--accent); cursor: pointer; flex: none; }
-.detail-body { padding: 0 22px 20px; overflow-y: auto; }
-.detail-section { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.detail-body { padding: 0 22px 14px; overflow-y: auto; }
+.detail-section { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
 .detail-section:first-child { border-top: none; margin-top: 6px; }
 .kv { width: 100%; font-size: 14px; }
 .kv td { padding: 5px 0; border: none; }
@@ -157,7 +157,7 @@ dialog::backdrop { background: rgba(20, 24, 28, 0.45); }
 .kv td:first-child { color: var(--muted); }
 .equation { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
 .steps { margin: 8px 0 0; padding-left: 22px; }
-.steps li { margin-bottom: 10px; }
+.steps li { margin-bottom: 6px; }
 .steps .cost { display: block; color: var(--muted); font-size: 13px; margin-top: 1px; }
 .curve { width: 100%; height: auto; display: block; margin-top: 6px; }
 .peer { font-size: 13.5px; color: var(--muted); }
@@ -167,7 +167,7 @@ dialog::backdrop { background: rgba(20, 24, 28, 0.45); }
   .field input { width: 100%; }
 }
 
-.strip { margin: 10px 0 0; padding: 10px 12px; background: var(--accent-soft); border-radius: 8px; font-size: 14px; }
+.strip { margin: 8px 0 0; padding: 8px 12px; background: var(--accent-soft); border-radius: 8px; font-size: 14px; }
 
 /* Cand C: model strip on the board, between the lede and the controls. */
 .modelstrip { background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 10px 14px; font-size: 14px; margin-bottom: 16px; }
