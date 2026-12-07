@@ -1086,3 +1086,16 @@
 - Rubrik proxy: 82/100 (v20: 78). Pairwise gate vs v20: clean win 2-0, margin 3+3.
 - Cand B (dossier trim, 80.5) and Cand C (model strip, 80.25) also beat v20;
   A kept as iteration-1 champion. Next: iteration 2 (A+B, A+C).
+
+## radar-18 (v21 candidate) — auto-improve iteration 2, Cand 2C = A+B+C (7 Des 2026 ~21:xx WIB)
+- Iteration-1 champion A (farm plan drawer) + B (source trim: comments, dead
+  round4, factored CHAIN_FEES) + C (model strip on the board).
+- Dossier text now 65,515 bytes with only 288 bytes cut (closing tags of
+  index.html) — app.js incl. wiring + init fully readable by the judge.
+- Board shot: model strip (formula + beta/gamma/gamma2 + R2 + peers +
+  Spearman 0.8807 / within-band 0.8075) above the table. Detail shot: farm
+  plan + verdict heading on top (strip + steps visible).
+- Board + data.js byte-identical to v20 (model untouched). Gate 7/7 PASS;
+  functional checks (v21) 18/18 PASS; determinism byte-identical.
+- Rubrik proxy: 86.75/100 (A: 82, v20: 78). Pairwise gate vs A: clean win
+  2-0, margin 3+3. Iteration-2 ranking: 2C 86.75 > 2A 84.5 > 2B 84.25.

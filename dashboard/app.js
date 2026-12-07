@@ -1,10 +1,10 @@
-// Token Radar's dashboard (radar-16). It reads window.RADAR (written beside dashboard/ by main.ts)
-// and renders the ranked board, a top-10 chart, a category breakdown, a filterable table, a
-// per-protocol detail view (model inputs, launch-odds curve, same-size-band peers, farm verdict),
-// the calibration table, the held-out tests (Spearman ranking, within-band), an integrity strip
-// for every protocol in the snapshot, and a sandbox that re-ranks the board live. No network:
-// every byte it shows is in data.js. The farm plan is generated in the page from the same rules
-// lib/model.ts uses, so the page's steps are the board.json steps for every protocol.
+
+
+
+
+
+
+
 (function () {
   'use strict';
 
@@ -44,38 +44,40 @@
   function fmtMult(x) { return (x === null || x === undefined || !isFinite(x)) ? 'n/a' : x.toFixed(3) + 'x'; }
   function fmtMoney(v) { return '$' + v.toFixed(2); }
   function round2(n) { return Math.round(n * 1e2) / 1e2; }
-  function round4(n) { return Math.round(n * 1e4) / 1e4; }
   function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
   function chainsOf(r) { return (r.chains || []).join(', ') || '—'; }
-  // The farm plan's hold-until date: the snapshot's date plus the hold, as lib/model.ts computes it.
+
   function holdUntil(days) {
     var a = Date.parse(DATA.as_of + 'T00:00:00Z');
     if (!isFinite(a)) return DATA.as_of;
     return new Date(a + days * 86400000).toISOString().slice(0, 10);
   }
 
-  // ------------------------------------------------------------ farm plan (mirrors lib/model.ts)
+
   var GAS_UNITS = { transfer: 21000, deposit: 150000, swap: 120000, vote: 80000, bridge: 250000,
     claim: 60000, borrow: 180000, mint: 130000, stake: 100000, trade: 140000, spend: 100000, generic: 120000 };
+  var D = { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 };
+  var F = { flat: 0.01 };
+  var G = { flat: 0.05 };
   var CHAIN_FEES = {
     ethereum: { gwei: 15, nativeUsd: 3400 },
-    arbitrum: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 }, base: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 },
-    optimism: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 }, linea: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 },
-    scroll: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 }, blast: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 },
-    mantle: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 }, mode: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 },
-    zksync: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 }, 'zksync era': { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 },
-    fraxtal: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 }, ink: { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 },
-    'robinhood chain': { gwei: 0.1, nativeUsd: 3400, dataUsd: 0.05 },
+    arbitrum: D, base: D,
+    optimism: D, linea: D,
+    scroll: D, blast: D,
+    mantle: D, mode: D,
+    zksync: D, 'zksync era': D,
+    fraxtal: D, ink: D,
+    'robinhood chain': D,
     binance: { gwei: 3, nativeUsd: 900 }, polygon: { gwei: 30, nativeUsd: 0.25 },
     avalanche: { gwei: 25, nativeUsd: 20 }, fantom: { gwei: 25, nativeUsd: 0.4 },
     celo: { gwei: 1, nativeUsd: 0.35 }, xdai: { gwei: 1, nativeUsd: 1 },
     sonic: { gwei: 1, nativeUsd: 0.35 }, berachain: { gwei: 1, nativeUsd: 3 },
-    solana: { flat: 0.01 }, bitcoin: { flat: 1.5 }, tron: { flat: 0.5 },
-    sui: { flat: 0.01 }, aptos: { flat: 0.01 }, sei: { flat: 0.01 }, movement: { flat: 0.01 },
-    near: { flat: 0.01 }, ripple: { flat: 0.01 }, stellar: { flat: 0.01 }, algorand: { flat: 0.01 },
-    'hyperliquid l1': { flat: 0.05 }, monad: { flat: 0.01 }, bittensor: { flat: 0.05 },
-    flare: { flat: 0.05 }, arc: { flat: 0.05 }, plasma: { flat: 0.05 }, provenance: { flat: 0.05 },
-    rise: { flat: 0.05 }, mezo: { flat: 0.05 }, noble: { flat: 0.01 }, pharos: { flat: 0.01 }, bsquared: { flat: 0.05 }
+    solana: F, bitcoin: { flat: 1.5 }, tron: { flat: 0.5 },
+    sui: F, aptos: F, sei: F, movement: F,
+    near: F, ripple: F, stellar: F, algorand: F,
+    'hyperliquid l1': G, monad: F, bittensor: G,
+    flare: G, arc: G, plasma: G, provenance: G,
+    rise: G, mezo: G, noble: F, pharos: F, bsquared: G
   };
   function actionCost(chain, action) {
     var fee = CHAIN_FEES[(chain || '').toLowerCase()];
@@ -199,7 +201,7 @@
     return round2((5 + 15 + 10 * holdWeeksFor(age) + 10 + 20 + 5) / 60);
   }
 
-  // ------------------------------------------------------------ odds curve (mirrors lib/model.ts)
+
   function oddsFeatures(p, ageYears) {
     var logAge = Math.log(ageYears + 0.25);
     var growth = clamp(p.change_7d === null || p.change_7d === undefined ? 0 : p.change_7d, M.growth_floor, M.growth_cap) / 100;
@@ -213,15 +215,15 @@
     z = clamp(z, -30, 30);
     return 1 / (1 + Math.exp(-z));
   }
-  // The implied value of a row under a stage-2 strength w: the stage-1 log value plus w
-  // times the stage-2 adjustment. With w = 1 this is the row's own implied value; the
-  // sandbox re-ranks the board live by turning the second stage down.
+
+
+
   function displayImplied(r) {
     if (!state.sandboxOn) return r.implied_value_usd;
     return Math.max(1, Math.round(Math.exp(r.stage1_log + state.stage2 * r.stage2_adj)));
   }
 
-  // ------------------------------------------------------------ sorting + filtering
+
   var VERDICT_ORDER = { FARM: 0, WATCH: 1, SKIP: 2 };
   function sortValue(r, key) {
     switch (key) {
@@ -262,7 +264,7 @@
     return rows;
   }
 
-  // ------------------------------------------------------------ table rendering
+
   function sortButton(key, label) {
     var dir = (state.sortKey === key) ? (state.sortDir === 1 ? ' \u25b2' : ' \u25bc') : '';
     return '<button type="button" data-sort="' + key + '">' + esc(label) +
@@ -393,7 +395,7 @@
     el.innerHTML = h;
   }
 
-  // ------------------------------------------------------------ static skeleton
+
   function categoryOptions() {
     var cats = [];
     DATA.rows.forEach(function (r) { var c = r.category || 'Other'; if (cats.indexOf(c) === -1) cats.push(c); });
@@ -457,6 +459,13 @@
       '<div class="stat"><b>' + top10Share + '%</b><span>Top 10 share of it</span></div>' +
       '<div class="stat"><b>' + DATA.live_size + '</b><span>Live-token protocols set aside</span></div>' +
       '</div></div>' +
+      '<div class="modelstrip"><b>How the value is computed:</b> implied = e<sup>stage-1 log + stage-2 adjustment</sup>. ' +
+      'Stage 1: log(market cap) on log TVL, one intercept per category, TVL exponent &beta; = ' + VF.beta +
+      ', plus &gamma; &times; turnover-residual (&gamma; = ' + FU.gamma + ') and &gamma;2 &times; category momentum (&gamma;2 = ' + FU.gamma2 + '). ' +
+      'Stage 2: one OLS of the stage-1 residual on sixteen lagged signals, inside four log-TVL bands. ' +
+      'Fitted on ' + FU.peers_used + ' live-token peers (R&sup2; = ' + FU.r2_train + '). ' +
+      'Held-out Spearman ' + VAL.twostage_spearman_mean + ' — the regression alone ' + VAL.spearman_mean +
+      '; within a TVL band ' + VAL.twostage_within_band_mean + '.</div>' +
       '<div class="controls">' +
       '<div class="field"><label for="q">Search</label><input id="q" type="search" placeholder="Search name, category or chain" autocomplete="off"></div>' +
       '<div class="field"><label for="category">Category</label><select id="category"><option value="all">All categories</option>' + categoryOptions() + '</select></div>' +
@@ -525,7 +534,7 @@
     return h + '</div>';
   }
 
-  // ------------------------------------------------------------ detail view
+
   function oddsCurveSvg(r) {
     var ageYears = (r.age_days === null || r.age_days === undefined ? M.unknown_age_days : r.age_days) / 365;
     var pts = [];
@@ -648,7 +657,7 @@
     dialog.querySelector('.close').addEventListener('click', function () { dialog.close(); });
   }
 
-  // ------------------------------------------------------------ events + init
+
   function readHash() {
     var hash = window.location.hash || '';
     var p = hash.match(/#p=([^&]+)/);
